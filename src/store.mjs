@@ -218,6 +218,27 @@ export class SwarmStore {
     return d;
   }
 
+  prefsFile() {
+    return path.join(this.dataDir, 'preferences.json');
+  }
+
+  getPreferences() {
+    const saved = readJsonRetry(this.prefsFile());
+    const lang = saved?.lang === 'zh-CN' || saved?.lang === 'en' ? saved.lang : null;
+    return { lang };
+  }
+
+  setPreferences(patch = {}) {
+    const current = this.getPreferences();
+    const next = { ...current };
+    if (patch.lang === 'zh-CN' || patch.lang === 'en') {
+      next.lang = patch.lang;
+    }
+    next.updatedAt = new Date().toISOString();
+    atomicWriteJson(this.prefsFile(), next);
+    return { lang: next.lang };
+  }
+
   createSwarm({
     title,
     goal,

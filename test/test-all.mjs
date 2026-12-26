@@ -46,6 +46,7 @@ assert.ok(fs.existsSync(DIST_HTML), 'dist/board.html must exist');
 const html = fs.readFileSync(DIST_HTML, 'utf8');
 assert.ok(html.includes('Cross-Swarm'), 'board.html must include app title');
 assert.ok(html.includes('Strict Gate'), 'board.html must include v0.3 governance UI');
+assert.ok(html.includes('严格门禁'), 'board.html must include Simplified Chinese UI translations');
 assert.ok(!html.includes('/* __APP_BUNDLE__ */'), 'bundle placeholder must be replaced');
 assert.ok(Buffer.byteLength(html, 'utf8') < 10 * 1024 * 1024, 'board.html must be < 10 MiB');
 console.log(`   OK (${(Buffer.byteLength(html, 'utf8') / 1024).toFixed(1)} KB)`);
@@ -79,6 +80,7 @@ try {
     'app_approve_merge',
     'app_set_governance',
     'app_set_worker_status',
+    'app_set_preferences',
   ]) {
     assert.ok(toolNames.includes(req), `Missing expected tool: ${req}`);
   }
@@ -478,6 +480,16 @@ try {
     arguments: { swarmId, sinceVersion: ver },
   });
   assert.equal(snapDelta.structuredContent.unchanged, true, 'Idle swarm with matching stateVersion must return unchanged=true');
+
+  // 6-pref. Verify UI language preference persistence (zh-CN / en)
+  const prefSet = await client.callTool({
+    name: 'app_set_preferences',
+    arguments: { lang: 'zh-CN' },
+  });
+  assert.ok(!prefSet.isError);
+  assert.equal(prefSet.structuredContent.preferences.lang, 'zh-CN');
+  const snapPref = await client.callTool({ name: 'app_get_state', arguments: { swarmId } });
+  assert.equal(snapPref.structuredContent.preferences.lang, 'zh-CN');
 
   // 6a. PostToolUse hook auto-tracks invoke_subagent
   const postHookOut = runHook({

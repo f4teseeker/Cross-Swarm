@@ -460,6 +460,7 @@ async function buildDashboardSnapshot(swarmId = null, workspace = null, { sinceV
   return {
     unchanged: false,
     stateVersion: Number(swarm?.stateVersion || 0),
+    preferences: store.getPreferences(),
     codexHealth,
     geminiHealth,
     fleetSummary,
@@ -1922,6 +1923,26 @@ server.registerTool(
     try {
       const res = store.submitManualReply(swarmId, sanitizeName(workerName), { content });
       return okText('ok', { messageId: res.msg.id, usedPath: res.usedPath });
+    } catch (e) {
+      return errText(e.message);
+    }
+  },
+);
+
+server.registerTool(
+  'app_set_preferences',
+  {
+    title: 'Dashboard UI Preferences',
+    description: 'Persist Cross-Swarm dashboard UI preferences (such as interface language en / zh-CN) across reloads.',
+    inputSchema: {
+      lang: z.enum(['en', 'zh-CN']).optional(),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ lang } = {}) => {
+    try {
+      const preferences = store.setPreferences({ lang });
+      return okText('ok', { preferences });
     } catch (e) {
       return errText(e.message);
     }

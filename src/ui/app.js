@@ -24,10 +24,419 @@ const ICONS = {
   grid: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="4.8" height="4.8" rx="1"/><rect x="9" y="2.2" width="4.8" height="4.8" rx="1"/><rect x="2.2" y="9" width="4.8" height="4.8" rx="1"/><rect x="9" y="9" width="4.8" height="4.8" rx="1"/></svg>`,
 };
 
+// Complete Bilingual Dictionary (English & Simplified Chinese)
+const I18N = {
+  en: {
+    langSwitched: 'Interface language set to English',
+    langSwitchTitle: 'Switch interface language',
+    selectSwarm: 'Select Swarm',
+    syncNow: 'Sync now',
+    sync: 'Sync',
+    synced: 'Synced',
+    refreshFailed: 'Refresh failed: {err}',
+    codexChecking: 'Codex…',
+    codexMissing: 'Codex missing',
+    connectionError: 'Connection Error',
+    unableToOpen: 'Unable to open: {path}',
+    copiedFilePath: 'Copied file path',
+    stoppedWorker: 'Stopped {name}',
+    stopFailed: 'Stop failed: {err}',
+    markedIdle: 'Marked {name} idle',
+    updateFailed: 'Update failed: {err}',
+    strictGateEnabled: 'Strict Merge Gate enabled',
+    strictGateDisabled: 'Strict Merge Gate disabled',
+    gateToggleFailed: 'Gate toggle failed: {err}',
+    approvedMerge: 'Approved merge for {name}',
+    revokedMerge: 'Revoked approval for {name}',
+    approvalFailed: 'Approval failed: {err}',
+    pasteReplyFirst: 'Paste a reply first, or load from reply file',
+    importedReply: 'Imported {name} reply (#{id})',
+    submitFailed: 'Submit failed: {err}',
+    typeNoteFirst: 'Type a steering note first',
+    noteQueued: 'Steering note #{id} queued for next turn',
+    postFailed: 'Post failed: {err}',
+    briefCopied: 'Brief copied',
+    copyFailed: 'Copy failed — use Open Brief',
+    mergeReqSent: 'Merge request sent to Coordinator',
+
+    readyTitle: 'Ready for Dual-Fleet Collaboration',
+    readyDesc: 'Start a Cross-Swarm session to orchestrate <strong>Gemini · Neon Swarm</strong> and <strong>GPT · Astra Swarm</strong> with hard governance gates.',
+
+    postsCount: '{n} posts',
+    roundBadge: 'Round {r}/{m}',
+    strictGateOn: 'Strict Gate: ON',
+    strictGateOff: 'Strict Gate: OFF',
+    strictGateTip: 'When ON, worker_merge requires independent auditor PASS or your explicit approval in Diffs',
+    dryRunRequired: 'Dry-Run Required',
+    pinnedCount: 'Pinned ({n})',
+    unreadNotes: '{n} unread note(s)',
+    autoInjectActive: 'Auto-inject steering active',
+
+    geminiSwarm: 'Gemini · Neon Swarm',
+    codexSwarm: 'GPT · Astra Swarm',
+    manualSectionTitle: 'Human-in-the-Loop Manual Slots',
+    activeCount: '{n} Active',
+    staleCount: '{n} Stale',
+    runningCount: '{n} Running',
+    standby: 'Standby',
+    idle: 'Idle',
+    nodesSub: 'Nodes ({sub} sub)',
+    workersWt: 'Workers ({wt} wt)',
+    turnsLabel: 'Turns',
+    postsLabel: 'Posts',
+    outputTokLabel: 'Output Tok',
+    cachePct: 'Cache {pct}%',
+    inTok: 'in {n}',
+
+    tabOverview: 'Overview',
+    tabBoard: 'Board',
+    tabDiffs: 'Diffs & Gate',
+    tabManual: 'Manual',
+
+    filterAll: 'All',
+    filterNeon: 'Neon',
+    filterAstra: 'Astra',
+    filterHuman: 'Human',
+    densityCards: 'Cards',
+    densityCompact: 'Compact',
+    densityTip: 'Toggle Card / Compact List density',
+
+    agentsSub: '{n} agent(s) · Coordinator & Subagents',
+    workersConcurrentSub: '{n} worker(s) · max {m} concurrent',
+    slotsSub: '{n} slot(s)',
+    noGeminiWorkers: 'No Gemini workers registered yet.',
+    noCodexWorkers: 'No GPT-6.3-Astra workers spawned yet.',
+
+    leadBadge: 'Lead',
+    hookSyncedBadge: 'Hook-Synced',
+    autoSyncedBadge: 'Auto-Synced',
+    turnsShort: '{n}t',
+    outCacheChip: 'out {out} · {pct}%',
+    ownedTooltip: 'Owned territory: {paths}',
+    gateBlocked: 'Blocked',
+    gateApproved: 'Approved',
+    gateAuditOk: 'Audit OK',
+    gateDryOk: 'Dry-Run OK',
+    gateUnchecked: 'Unchecked',
+    standingBy: 'Standing by',
+    readyShort: 'Ready',
+    hide: 'Hide',
+    logCount: 'Log ({n})',
+    diffAndGate: 'Diff & Gate',
+    gateShort: 'Gate',
+    slotBtn: 'Slot',
+    markIdleBtn: 'Mark Idle',
+    idleShort: 'Idle',
+    stopBtn: 'Stop',
+    noEventsYet: 'No recorded events yet.',
+
+    timelineTitle: 'Unified Activity Timeline',
+    liveDeltaSync: 'Live · 2s delta sync',
+    idleDeltaSync: 'Idle · 5s delta sync',
+    noActivityFilter: 'No activity recorded for this filter yet.',
+
+    pinnedDeckTitle: 'Pinned Goal, Contracts & Decisions (Always Retained in Context)',
+    itemsCount: '{n} item(s)',
+    openMd: 'Open .md',
+    allAuthors: 'All authors ({n})',
+    pinnedChip: 'Pinned',
+    fullMd: 'Full .md',
+    openArtifact: 'Open {name}',
+    showLess: 'Show less',
+    expandChars: 'Expand ({n} chars)',
+    noMatchingMsgs: 'No Matching Messages',
+    adjustFilter: 'Adjust the fleet or author filter.',
+    steeringTitle: 'Steering Note (Auto-Injected into Next Model Turn)',
+    steeringPlaceholder: 'Send guidance, stop orders, or a decision to Gemini Neon + GPT-6.3-Astra…',
+    steeringHelp: 'Persisted to board.jsonl · Auto-delivered via PreInvocation hook & tool banners',
+    queueNoteBtn: 'Queue Note',
+    postWakeBtn: 'Post & Wake Coordinator',
+
+    noManualTitle: 'No Manual Slots Active',
+    noManualDesc: 'Ask Antigravity to spawn a zero-automation manual user slot whenever you want human-in-the-loop review.',
+    manualChip: 'Manual',
+    roundNum: 'Round {r}',
+    briefPrefix: 'Brief: {p}',
+    replyPrefix: 'Reply: {p}',
+    openBrief: 'Open Brief',
+    copyBrief: 'Copy Brief',
+    loadReplyFile: 'Load from Reply File',
+    pasteReplyPlaceholder: 'Paste manual reply here…',
+    submitBoardBtn: 'Submit to Board',
+    submitNotifyBtn: 'Submit & Notify Coordinator',
+
+    noWorktreesTitle: 'No Active Isolated Worktrees',
+    noWorktreesDesc: 'Spawn a Codex worker with <code>mode: "worktree"</code> (and optional <code>ownedPaths</code>) to inspect diffs and enforce the 3-stage Merge Gate here.',
+    diffsTitle: 'Worktree Diff & Merge Gate',
+    reloadBtn: 'Reload',
+    approveMergeBtn: 'Approve Merge',
+    revokeApprovalBtn: 'Revoke Approval',
+    askMergeBtn: 'Ask Coordinator to Merge',
+    stage1Label: '1. Dry-Run Check',
+    stage1Pass: 'Verified',
+    stage1Pending: 'Pending',
+    stage1PassSub: 'Clean patch apply verified',
+    stage1PendingSub: 'Required before merge apply',
+    stage2Label: '2. Independent Audit',
+    stage2Veto: 'VETOED',
+    stage2Pass: 'PASS',
+    stage2Required: 'Required',
+    stage2Optional: 'Optional',
+    stage2By: 'by {name}',
+    stage2Hint: 'Via gate_review tool',
+    stage3Label: '3. Human Boss Gate',
+    stage3Approved: 'Approved',
+    stage3Unsigned: 'Not Signed',
+    stage3Bound: 'Bound to fp:{fp}',
+    stage3Hint: 'Fingerprint locked',
+    branchChip: 'branch {b}',
+    baseChip: 'base {c}',
+    ownsChip: 'owns: {p}',
+    unrestrictedPaths: 'Unrestricted paths',
+    territoryViolationTitle: 'Territory Lock Violation:',
+    territoryViolationBody: 'edited files outside ownedPaths:',
+    loadingDiff: 'Loading unified diff…',
+    noDiffChanges: 'No diff changes yet.',
+    clickReloadDiff: 'Click Reload to inspect worktree changes.',
+
+    staleBadge: 'Stale · {m}m',
+    status_running: 'Running',
+    status_idle: 'Idle',
+    status_waiting: 'Waiting',
+    status_completed: 'Completed',
+    status_awaiting_human: 'Awaiting human',
+    status_blocked: 'Blocked',
+    status_error: 'Error',
+    status_stopped: 'Stopped',
+    status_interrupted: 'Interrupted',
+    status_starting: 'Starting',
+
+    kind_goal: 'goal',
+    kind_contract: 'contract',
+    kind_brief: 'brief',
+    kind_update: 'update',
+    kind_review: 'review',
+    kind_verdict: 'verdict',
+    kind_decision: 'decision',
+    kind_human: 'human',
+    kind_error: 'error',
+
+    authorType_manual: 'Manual',
+    authorType_human: 'Human',
+    authorType_system: 'System',
+  },
+  'zh-CN': {
+    langSwitched: '界面语言已切换为简体中文',
+    langSwitchTitle: '切换界面语言',
+    selectSwarm: '选择任务集群',
+    syncNow: '立即同步',
+    sync: '同步',
+    synced: '已同步',
+    refreshFailed: '刷新失败：{err}',
+    codexChecking: 'Codex 检测中…',
+    codexMissing: '未检测到 Codex',
+    connectionError: '连接异常',
+    unableToOpen: '无法打开文件：{path}',
+    copiedFilePath: '已复制文件路径',
+    stoppedWorker: '已停止 {name}',
+    stopFailed: '停止失败：{err}',
+    markedIdle: '已将 {name} 标记为空闲',
+    updateFailed: '状态更新失败：{err}',
+    strictGateEnabled: '已开启严格合并门禁',
+    strictGateDisabled: '已关闭严格合并门禁',
+    gateToggleFailed: '门禁切换失败：{err}',
+    approvedMerge: '已批准 {name} 合并代码',
+    revokedMerge: '已撤销 {name} 的合并批准',
+    approvalFailed: '审批操作失败：{err}',
+    pasteReplyFirst: '请先粘贴回复内容，或点击从回复文件导入',
+    importedReply: '已导入 {name} 的回复 (#{id})',
+    submitFailed: '提交失败：{err}',
+    typeNoteFirst: '请先输入指导便签内容',
+    noteQueued: '指导便签 #{id} 已入队，将在下一轮自动注入',
+    postFailed: '发送失败：{err}',
+    briefCopied: '简报已复制',
+    copyFailed: '复制失败，请点击「打开简报」',
+    mergeReqSent: '已通知总控核验并执行合并',
+
+    readyTitle: '双舰队协作已就绪',
+    readyDesc: '启动 Cross-Swarm 任务集群，即可协同编排 <strong>Gemini · Neon 舰队</strong> 与 <strong>GPT · Astra 舰队</strong>，并启用代码级硬门禁治理。',
+
+    postsCount: '{n} 条消息',
+    roundBadge: '第 {r}/{m} 轮',
+    strictGateOn: '严格门禁：开启',
+    strictGateOff: '严格门禁：关闭',
+    strictGateTip: '开启后，必须经独立审计 PASS 或你在「变更与门禁」中点击批准，系统才允许合入代码',
+    dryRunRequired: '合入前必做预检',
+    pinnedCount: '置顶契约 ({n})',
+    unreadNotes: '{n} 条未读指令',
+    autoInjectActive: '人类指令自动注入已启用',
+
+    geminiSwarm: 'Gemini · Neon 舰队',
+    codexSwarm: 'GPT · Astra 舰队',
+    manualSectionTitle: '人工介入审阅槽位',
+    activeCount: '{n} 活跃',
+    staleCount: '{n} 疑似停滞',
+    runningCount: '{n} 运行中',
+    standby: '待命中',
+    idle: '空闲',
+    nodesSub: '节点（含 {sub} 子代理）',
+    workersWt: '成员（{wt} 工作树）',
+    turnsLabel: '轮次',
+    postsLabel: '消息',
+    outputTokLabel: '输出 Token',
+    cachePct: '缓存命中 {pct}%',
+    inTok: '输入 {n}',
+
+    tabOverview: '总览',
+    tabBoard: '消息板',
+    tabDiffs: '变更与门禁',
+    tabManual: '人工槽位',
+
+    filterAll: '全部',
+    filterNeon: 'Neon',
+    filterAstra: 'Astra',
+    filterHuman: '人类指令',
+    densityCards: '卡片',
+    densityCompact: '紧凑列表',
+    densityTip: '切换卡片 / 紧凑列表视图密度',
+
+    agentsSub: '{n} 个节点 · 总控与子代理',
+    workersConcurrentSub: '{n} 个成员 · 最多并行 {m}',
+    slotsSub: '{n} 个槽位',
+    noGeminiWorkers: '暂无已登记的 Gemini 节点。',
+    noCodexWorkers: '暂未派发 GPT-6.3-Astra 成员。',
+
+    leadBadge: '总控',
+    hookSyncedBadge: '钩子自动追踪',
+    autoSyncedBadge: '自动发现',
+    turnsShort: '{n}轮',
+    outCacheChip: '输出 {out} · 缓存 {pct}%',
+    ownedTooltip: '文件领地锁：{paths}',
+    gateBlocked: '审计驳回',
+    gateApproved: '人类已批',
+    gateAuditOk: '审计通过',
+    gateDryOk: '预检通过',
+    gateUnchecked: '待核验',
+    standingBy: '待命中',
+    readyShort: '就绪',
+    hide: '收起',
+    logCount: '日志 ({n})',
+    diffAndGate: '变更与门禁',
+    gateShort: '门禁',
+    slotBtn: '槽位',
+    markIdleBtn: '标记空闲',
+    idleShort: '置空',
+    stopBtn: '停止',
+    noEventsYet: '暂无活动记录。',
+
+    timelineTitle: '双舰队统一活动流',
+    liveDeltaSync: '实时 · 2秒增量同步',
+    idleDeltaSync: '空闲 · 5秒增量同步',
+    noActivityFilter: '当前筛选条件下暂无活动记录。',
+
+    pinnedDeckTitle: '置顶目标、接口契约与关键决策（跨轮永不截断）',
+    itemsCount: '{n} 条',
+    openMd: '打开 .md',
+    allAuthors: '全部发言人 ({n})',
+    pinnedChip: '置顶',
+    fullMd: '全文 .md',
+    openArtifact: '打开 {name}',
+    showLess: '收起',
+    expandChars: '展开全文 ({n} 字)',
+    noMatchingMsgs: '没有匹配的消息',
+    adjustFilter: '请调整舰队或发言人筛选条件。',
+    steeringTitle: '人类指导便签（将自动注入下一轮模型调用）',
+    steeringPlaceholder: '向 Gemini Neon 与 GPT-6.3-Astra 发送纠偏指令、暂停要求或关键决策…',
+    steeringHelp: '持久化写入 board.jsonl · 由 PreInvocation 钩子与工具横幅双重必达',
+    queueNoteBtn: '仅写入消息板',
+    postWakeBtn: '发送并唤醒总控',
+
+    noManualTitle: '暂无人工审阅槽位',
+    noManualDesc: '需要人工介入外部审阅时，让 Antigravity 创建一个零自动化人工槽位即可。',
+    manualChip: '人工',
+    roundNum: '第 {r} 轮',
+    briefPrefix: '简报：{p}',
+    replyPrefix: '回复：{p}',
+    openBrief: '打开简报',
+    copyBrief: '复制简报',
+    loadReplyFile: '从回复文件导入',
+    pasteReplyPlaceholder: '在此粘贴人工审阅回复…',
+    submitBoardBtn: '提交到消息板',
+    submitNotifyBtn: '提交并通知总控',
+
+    noWorktreesTitle: '暂无活跃的隔离工作树',
+    noWorktreesDesc: '以 <code>mode: "worktree"</code>（可附带 <code>ownedPaths</code> 文件领地锁）派发 Codex 写代码后，即可在此查看代码差异并执行三段式合并门禁。',
+    diffsTitle: '工作树变更与三段式合并门禁',
+    reloadBtn: '刷新',
+    approveMergeBtn: '批准合入',
+    revokeApprovalBtn: '撤销批准',
+    askMergeBtn: '通知总控执行合并',
+    stage1Label: '1. 补丁预检 Dry-Run',
+    stage1Pass: '已通过',
+    stage1Pending: '待执行',
+    stage1PassSub: '补丁预检无冲突',
+    stage1PendingSub: '合入前强制校验',
+    stage2Label: '2. 独立审计 Audit',
+    stage2Veto: '已驳回',
+    stage2Pass: '审计通过',
+    stage2Required: '必需',
+    stage2Optional: '可选',
+    stage2By: '审阅人：{name}',
+    stage2Hint: '通过 gate_review 签发',
+    stage3Label: '3. 人类终审 Boss Gate',
+    stage3Approved: '已批准',
+    stage3Unsigned: '未签发',
+    stage3Bound: '已绑定指纹：{fp}',
+    stage3Hint: '内容指纹强绑定',
+    branchChip: '分支 {b}',
+    baseChip: '基线 {c}',
+    ownsChip: '领地：{p}',
+    unrestrictedPaths: '未限制路径',
+    territoryViolationTitle: '文件领地越界告警：',
+    territoryViolationBody: '修改了 ownedPaths 允许范围之外的文件：',
+    loadingDiff: '正在加载代码变更…',
+    noDiffChanges: '暂无代码改动。',
+    clickReloadDiff: '点击「刷新」查看当前工作树改动。',
+
+    staleBadge: '疑似停滞 · {m}分钟',
+    status_running: '运行中',
+    status_idle: '空闲',
+    status_waiting: '等待中',
+    status_completed: '已完成',
+    status_awaiting_human: '待人工回复',
+    status_blocked: '已阻塞',
+    status_error: '异常',
+    status_stopped: '已停止',
+    status_interrupted: '已中断',
+    status_starting: '启动中',
+
+    kind_goal: '目标',
+    kind_contract: '契约',
+    kind_brief: '任务',
+    kind_update: '进展',
+    kind_review: '审计',
+    kind_verdict: '裁决',
+    kind_decision: '决策',
+    kind_human: '人类',
+    kind_error: '异常',
+
+    authorType_manual: '人工',
+    authorType_human: '人类',
+    authorType_system: '系统',
+  },
+};
+
+function detectDefaultLang(localeHint) {
+  const loc = String(localeHint || navigator?.language || '').toLowerCase();
+  return loc.startsWith('zh') ? 'zh-CN' : 'en';
+}
+
 const state = {
   connected: false,
   canMessage: false,
   theme: 'dark',
+  lang: detectDefaultLang(),
+  langExplicit: false,
   stateVersion: null,
   swarms: [],
   selectedSwarmId: null,
@@ -55,6 +464,59 @@ const state = {
   inFlight: false,
   pendingSnap: false,
 };
+
+function t(key, params = null) {
+  const dict = I18N[state.lang] || I18N.en;
+  let str = dict[key] ?? I18N.en[key] ?? key;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      str = str.replaceAll(`{${k}}`, String(v ?? ''));
+    }
+  }
+  return str;
+}
+
+function tStatus(st) {
+  const key = `status_${String(st || 'idle')}`;
+  const dict = I18N[state.lang] || I18N.en;
+  if (dict[key]) return dict[key];
+  return String(st || 'idle').replace('_', ' ').replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function tKind(kind) {
+  const key = `kind_${String(kind || 'update')}`;
+  const dict = I18N[state.lang] || I18N.en;
+  return dict[key] || String(kind || 'update');
+}
+
+function tAuthorType(typeCls) {
+  if (typeCls === 'codex') return 'GPT · Astra';
+  if (typeCls === 'gemini') return 'Gemini · Neon';
+  const key = `authorType_${typeCls}`;
+  const dict = I18N[state.lang] || I18N.en;
+  return dict[key] || String(typeCls);
+}
+
+function applyLang(lang, { explicit = false } = {}) {
+  const normalized = lang === 'zh-CN' ? 'zh-CN' : 'en';
+  state.lang = normalized;
+  if (explicit) state.langExplicit = true;
+  document.documentElement.lang = normalized;
+}
+
+async function switchLang(nextLang) {
+  if (nextLang !== 'en' && nextLang !== 'zh-CN') return;
+  if (state.lang === nextLang && state.langExplicit) return;
+  applyLang(nextLang, { explicit: true });
+  renderPreservingScroll();
+  showToast(t('langSwitched'));
+  if (!state.connected) return;
+  try {
+    await app.callServerTool({ name: 'app_set_preferences', arguments: { lang: nextLang } });
+  } catch {
+    // non-fatal: local UI already switched
+  }
+}
 
 function esc(str) {
   return String(str ?? '')
@@ -129,11 +591,11 @@ async function openFileInPane(filePath) {
       },
       z.object({ isError: z.boolean().optional() }).passthrough(),
     );
-    if (res?.isError) showToast(`Unable to open: ${shortPath(filePath)}`);
+    if (res?.isError) showToast(t('unableToOpen', { path: shortPath(filePath) }));
   } catch {
     try {
       await navigator.clipboard.writeText(filePath);
-      showToast('Copied file path');
+      showToast(t('copiedFilePath'));
     } catch {
       showToast(shortPath(filePath));
     }
@@ -222,6 +684,9 @@ function applySnapshot(snap, forceRender = false) {
     schedulePoll();
     return;
   }
+  if (!state.langExplicit && (snap.preferences?.lang === 'en' || snap.preferences?.lang === 'zh-CN')) {
+    applyLang(snap.preferences.lang, { explicit: true });
+  }
   if (typeof snap.stateVersion === 'number') state.stateVersion = snap.stateVersion;
   if (Array.isArray(snap.swarms)) state.swarms = snap.swarms;
   if (snap.codexHealth) state.codexHealth = snap.codexHealth;
@@ -280,10 +745,10 @@ async function refreshState(manual = false) {
     const res = await app.callServerTool({ name: 'app_get_state', arguments: args });
     if (res?.structuredContent) {
       applySnapshot(res.structuredContent, manual);
-      if (manual) showToast('Synced');
+      if (manual) showToast(t('synced'));
     }
   } catch (err) {
-    if (manual) showToast(`Refresh failed: ${err?.message || err}`);
+    if (manual) showToast(t('refreshFailed', { err: err?.message || err }));
   } finally {
     state.inFlight = false;
   }
@@ -293,11 +758,11 @@ async function stopWorker(workerName) {
   if (!state.swarm) return;
   try {
     await app.callServerTool({ name: 'app_stop_worker', arguments: { swarmId: state.swarm.id, workerName } });
-    showToast(`Stopped ${workerName}`);
+    showToast(t('stoppedWorker', { name: workerName }));
     state.stateVersion = null;
     await refreshState(true);
   } catch (err) {
-    showToast(`Stop failed: ${err?.message || err}`);
+    showToast(t('stopFailed', { err: err?.message || err }));
   }
 }
 
@@ -308,11 +773,11 @@ async function setWorkerIdle(workerName) {
       name: 'app_set_worker_status',
       arguments: { swarmId: state.swarm.id, workerName, status: 'idle' },
     });
-    showToast(`Marked ${workerName} idle`);
+    showToast(t('markedIdle', { name: workerName }));
     state.stateVersion = null;
     await refreshState(true);
   } catch (err) {
-    showToast(`Update failed: ${err?.message || err}`);
+    showToast(t('updateFailed', { err: err?.message || err }));
   }
 }
 
@@ -324,11 +789,11 @@ async function toggleStrictGate() {
       name: 'app_set_governance',
       arguments: { swarmId: state.swarm.id, strictGate: next },
     });
-    showToast(next ? 'Strict Merge Gate enabled' : 'Strict Merge Gate disabled');
+    showToast(next ? t('strictGateEnabled') : t('strictGateDisabled'));
     state.stateVersion = null;
     await refreshState(true);
   } catch (err) {
-    showToast(`Gate toggle failed: ${err?.message || err}`);
+    showToast(t('gateToggleFailed', { err: err?.message || err }));
   }
 }
 
@@ -343,11 +808,11 @@ async function toggleHumanMergeApproval(workerName, approved) {
       showToast(res.structuredContent.error);
       return;
     }
-    showToast(approved ? `Approved merge for ${workerName}` : `Revoked approval for ${workerName}`);
+    showToast(approved ? t('approvedMerge', { name: workerName }) : t('revokedMerge', { name: workerName }));
     state.stateVersion = null;
     await refreshState(true);
   } catch (err) {
-    showToast(`Approval failed: ${err?.message || err}`);
+    showToast(t('approvalFailed', { err: err?.message || err }));
   }
 }
 
@@ -374,7 +839,7 @@ async function submitManual(workerName, { fromFile = false, notifyCoordinator = 
   if (!state.swarm) return;
   const content = fromFile ? '' : (state.manualDrafts[workerName] || '').trim();
   if (!fromFile && !content) {
-    showToast('Paste a reply first, or load from reply file');
+    showToast(t('pasteReplyFirst'));
     return;
   }
   try {
@@ -388,7 +853,7 @@ async function submitManual(workerName, { fromFile = false, notifyCoordinator = 
       return;
     }
     state.manualDrafts[workerName] = '';
-    showToast(`Imported ${workerName} reply (#${sc?.messageId || ''})`);
+    showToast(t('importedReply', { name: workerName, id: sc?.messageId || '' }));
     state.stateVersion = null;
     await refreshState(true);
     if (notifyCoordinator && state.canMessage) {
@@ -401,7 +866,7 @@ async function submitManual(workerName, { fromFile = false, notifyCoordinator = 
       });
     }
   } catch (err) {
-    showToast(`Submit failed: ${err?.message || err}`);
+    showToast(t('submitFailed', { err: err?.message || err }));
   }
 }
 
@@ -409,7 +874,7 @@ async function postHumanNote(notifyCoordinator = false) {
   if (!state.swarm) return;
   const content = state.humanDraft.trim();
   if (!content) {
-    showToast('Type a steering note first');
+    showToast(t('typeNoteFirst'));
     return;
   }
   try {
@@ -419,7 +884,7 @@ async function postHumanNote(notifyCoordinator = false) {
     });
     const sc = res?.structuredContent;
     state.humanDraft = '';
-    showToast(`Steering note #${sc?.messageId || ''} queued for next turn`);
+    showToast(t('noteQueued', { id: sc?.messageId || '' }));
     state.stateVersion = null;
     await refreshState(true);
     if (notifyCoordinator && state.canMessage) {
@@ -432,19 +897,19 @@ async function postHumanNote(notifyCoordinator = false) {
       });
     }
   } catch (err) {
-    showToast(`Post failed: ${err?.message || err}`);
+    showToast(t('postFailed', { err: err?.message || err }));
   }
 }
 
 function renderStatusBadge(w) {
   if (w.isStale) {
-    return `<span class="state-pill stale tabular">Stale · ${w.staleMinutes || 20}m</span>`;
+    return `<span class="state-pill stale tabular">${esc(t('staleBadge', { m: w.staleMinutes || 20 }))}</span>`;
   }
   const st = String(w.status || 'idle');
   const isRunning = st === 'running';
   const runningCls = w.provider === 'gemini' ? 'running-gemini' : 'running-codex';
   const cls = isRunning ? runningCls : st;
-  const label = st.replace('_', ' ').replace(/^\w/, (c) => c.toUpperCase());
+  const label = tStatus(st);
   const startIso = isRunning ? w.turnStartedAt || w.lastEventAt || w.updatedAt : null;
   const elapsedNow = startIso ? fmtDuration((Date.now() - Date.parse(startIso)) / 1000) : '';
 
@@ -490,15 +955,27 @@ function renderWorkerCard(w) {
     ? `${w.model}${w.reasoningEffort && !String(w.model).toLowerCase().includes(w.reasoningEffort) ? ` · ${w.reasoningEffort}` : ''}`
     : w.provider;
 
+  const gateText = gate
+    ? gate.auditBlock
+      ? t('gateBlocked')
+      : gate.humanApproved
+        ? t('gateApproved')
+        : gate.auditPass
+          ? t('gateAuditOk')
+          : gate.dryOk
+            ? t('gateDryOk')
+            : t('gateUnchecked')
+    : '';
+
   return `
     <div class="worker-card provider-${esc(w.provider)} status-${esc(w.status)} ${w.isStale ? 'stale' : ''}">
       <div class="worker-head">
         <div style="min-width:0;">
           <div class="worker-title-row">
             <span class="worker-name">${esc(w.name)}</span>
-            ${w.isCoordinator ? '<span class="chip indigo">Lead</span>' : ''}
-            ${w.autoTrackedByHook ? '<span class="chip gemini">Hook-Synced</span>' : ''}
-            ${w.autoDiscovered ? '<span class="chip gemini">Auto-Synced</span>' : ''}
+            ${w.isCoordinator ? `<span class="chip indigo">${esc(t('leadBadge'))}</span>` : ''}
+            ${w.autoTrackedByHook ? `<span class="chip gemini">${esc(t('hookSyncedBadge'))}</span>` : ''}
+            ${w.autoDiscovered ? `<span class="chip gemini">${esc(t('autoSyncedBadge'))}</span>` : ''}
             ${w.phase ? `<span class="chip">${esc(w.phase)}</span>` : ''}
           </div>
           <div class="worker-role">${esc(w.role || '')}</div>
@@ -509,10 +986,10 @@ function renderWorkerCard(w) {
       <div class="model-chips">
         <span class="chip ${modelBadgeCls}">${esc(modelLabel)}</span>
         ${w.mode && w.mode !== 'orchestrator' ? `<span class="chip mono">${esc(w.mode)}</span>` : ''}
-        <span class="chip mono tabular">${w.turnsCompleted || 0}t${w.lastDurationSec ? ` · ${esc(fmtDuration(w.lastDurationSec))}` : ''}</span>
-        ${u.output_tokens ? `<span class="chip mono tabular">out ${fmtNum(u.output_tokens)} · ${cachePct}%</span>` : ''}
-        ${w.ownedPaths?.length ? `<span class="chip mono" title="Owned territory: ${esc(w.ownedPaths.join(', '))}">${ICONS.lock}${esc(w.ownedPaths.slice(0, 2).join(', '))}${w.ownedPaths.length > 2 ? '…' : ''}</span>` : ''}
-        ${gate ? `<span class="chip ${gate.auditBlock ? 'danger' : gate.humanApproved || gate.auditPass ? 'codex' : ''}">${ICONS.shield}${gate.auditBlock ? 'Blocked' : gate.humanApproved ? 'Approved' : gate.auditPass ? 'Audit OK' : gate.dryOk ? 'Dry-Run OK' : 'Unchecked'}</span>` : ''}
+        <span class="chip mono tabular">${esc(t('turnsShort', { n: w.turnsCompleted || 0 }))}${w.lastDurationSec ? ` · ${esc(fmtDuration(w.lastDurationSec))}` : ''}</span>
+        ${u.output_tokens ? `<span class="chip mono tabular">${esc(t('outCacheChip', { out: fmtNum(u.output_tokens), pct: cachePct }))}</span>` : ''}
+        ${w.ownedPaths?.length ? `<span class="chip mono" title="${esc(t('ownedTooltip', { paths: w.ownedPaths.join(', ') }))}">${ICONS.lock}${esc(w.ownedPaths.slice(0, 2).join(', '))}${w.ownedPaths.length > 2 ? '…' : ''}</span>` : ''}
+        ${gate ? `<span class="chip ${gate.auditBlock ? 'danger' : gate.humanApproved || gate.auditPass ? 'codex' : ''}">${ICONS.shield}${esc(gateText)}</span>` : ''}
       </div>
 
       ${
@@ -524,20 +1001,20 @@ function renderWorkerCard(w) {
           : ''
       }
 
-      <div class="live-capsule">${esc(w.liveSummary || 'Standing by')}</div>
+      <div class="live-capsule">${esc(w.liveSummary || t('standingBy'))}</div>
 
       <div class="worker-footer">
         <div class="worker-actions">
           <button class="sm quiet" data-action="toggle-events" data-worker="${esc(w.name)}">
-            ${isExpanded ? 'Hide' : `Log (${allEvs.length})`}
+            ${isExpanded ? esc(t('hide')) : esc(t('logCount', { n: allEvs.length }))}
           </button>
           ${w.lastMessageId ? `<button class="sm quiet" data-action="jump-board" data-worker="${esc(w.name)}">#${w.lastMessageId}</button>` : ''}
-          ${w.worktree?.worktreePath && !w.worktree?.cleanedUp ? `<button class="sm" data-action="open-diff" data-worker="${esc(w.name)}">${ICONS.branch}Diff &amp; Gate</button>` : ''}
-          ${w.provider === 'manual' ? `<button class="sm primary" data-action="goto-manual" data-worker="${esc(w.name)}">Slot</button>` : ''}
+          ${w.worktree?.worktreePath && !w.worktree?.cleanedUp ? `<button class="sm" data-action="open-diff" data-worker="${esc(w.name)}">${ICONS.branch}${esc(t('diffAndGate'))}</button>` : ''}
+          ${w.provider === 'manual' ? `<button class="sm primary" data-action="goto-manual" data-worker="${esc(w.name)}">${esc(t('slotBtn'))}</button>` : ''}
         </div>
         <div style="display:flex;gap:4px;">
-          ${w.isStale && isGemini ? `<button class="sm warn-btn" data-action="mark-idle" data-worker="${esc(w.name)}">Mark Idle</button>` : ''}
-          ${isRunning && isCodex ? `<button class="sm danger" data-action="stop-worker" data-worker="${esc(w.name)}">Stop</button>` : ''}
+          ${w.isStale && isGemini ? `<button class="sm warn-btn" data-action="mark-idle" data-worker="${esc(w.name)}">${esc(t('markIdleBtn'))}</button>` : ''}
+          ${isRunning && isCodex ? `<button class="sm danger" data-action="stop-worker" data-worker="${esc(w.name)}">${esc(t('stopBtn'))}</button>` : ''}
         </div>
       </div>
 
@@ -557,7 +1034,7 @@ function renderWorkerCard(w) {
                         </div>`,
                       )
                       .join('')
-                  : '<div style="font-size:11px;color:var(--text-3);padding:4px;">No recorded events yet.</div>'
+                  : `<div style="font-size:11px;color:var(--text-3);padding:4px;">${esc(t('noEventsYet'))}</div>`
               }
             </div>`
           : ''
@@ -579,13 +1056,13 @@ function renderCompactRow(w) {
       <div class="hide-sm">${renderStatusBadge(w)}</div>
       <div class="compact-summary hide-sm" title="${esc(w.liveSummary || '')}">
         ${u.output_tokens ? `<span class="tabular" style="font-family:var(--mono);color:var(--text-3);margin-right:6px;">${fmtNum(u.output_tokens)} tok</span>` : ''}
-        ${esc(w.liveSummary || w.role || 'Ready')}
+        ${esc(w.liveSummary || w.role || t('readyShort'))}
       </div>
       <div style="display:flex;gap:4px;justify-content:flex-end;">
-        ${gate ? `<button class="sm" data-action="open-diff" data-worker="${esc(w.name)}">${ICONS.branch}Gate</button>` : ''}
+        ${gate ? `<button class="sm" data-action="open-diff" data-worker="${esc(w.name)}">${ICONS.branch}${esc(t('gateShort'))}</button>` : ''}
         ${w.lastMessageId ? `<button class="sm quiet" data-action="jump-board" data-worker="${esc(w.name)}">#${w.lastMessageId}</button>` : ''}
-        ${w.isStale ? `<button class="sm warn-btn" data-action="mark-idle" data-worker="${esc(w.name)}">Idle</button>` : ''}
-        ${w.status === 'running' && w.provider === 'codex' ? `<button class="sm danger" data-action="stop-worker" data-worker="${esc(w.name)}">Stop</button>` : ''}
+        ${w.isStale ? `<button class="sm warn-btn" data-action="mark-idle" data-worker="${esc(w.name)}">${esc(t('idleShort'))}</button>` : ''}
+        ${w.status === 'running' && w.provider === 'codex' ? `<button class="sm danger" data-action="stop-worker" data-worker="${esc(w.name)}">${esc(t('stopBtn'))}</button>` : ''}
       </div>
     </div>
   `;
@@ -605,11 +1082,11 @@ function renderDualFleetHero(swarm, fleet) {
           <div class="hero-meta">
             <code>${esc(swarm.id)}</code>
             <code title="${esc(swarm.workspace)}">${esc(shortPath(swarm.workspace))}</code>
-            <span class="tabular">${state.board.length} posts</span>
+            <span class="tabular">${esc(t('postsCount', { n: state.board.length }))}</span>
           </div>
         </div>
         <div class="round-badge">
-          <span class="round-text tabular">Round ${swarm.round || 1}/${swarm.maxRounds || 4}</span>
+          <span class="round-text tabular">${esc(t('roundBadge', { r: swarm.round || 1, m: swarm.maxRounds || 4 }))}</span>
           <div class="round-bar"><div class="round-fill" style="width:${roundPct}%"></div></div>
         </div>
       </div>
@@ -618,18 +1095,18 @@ function renderDualFleetHero(swarm, fleet) {
 
       <div class="gov-strip">
         <div class="gov-left">
-          <button class="sm ${gov.strictGate ? 'primary' : ''}" id="btn-toggle-strict-gate" title="When ON, worker_merge requires independent auditor PASS or your explicit approval in Diffs">
+          <button class="sm ${gov.strictGate ? 'primary' : ''}" id="btn-toggle-strict-gate" title="${esc(t('strictGateTip'))}">
             ${gov.strictGate ? ICONS.shieldCheck : ICONS.shield}
-            Strict Gate: ${gov.strictGate ? 'ON' : 'OFF'}
+            ${esc(gov.strictGate ? t('strictGateOn') : t('strictGateOff'))}
           </button>
-          <span class="chip">${ICONS.check}Dry-Run Required</span>
-          <button class="sm quiet" id="btn-jump-pinned">${ICONS.pin}Pinned (${gov.pinnedCount})</button>
+          <span class="chip">${ICONS.check}${esc(t('dryRunRequired'))}</span>
+          <button class="sm quiet" id="btn-jump-pinned">${ICONS.pin}${esc(t('pinnedCount', { n: gov.pinnedCount }))}</button>
         </div>
         <div class="gov-right">
           ${
             gov.unreadHumanCount > 0
-              ? `<button class="sm warn-btn" id="btn-jump-unread">${ICONS.bell}${gov.unreadHumanCount} unread note${gov.unreadHumanCount === 1 ? '' : 's'}</button>`
-              : '<span class="section-sub">Auto-inject steering active</span>'
+              ? `<button class="sm warn-btn" id="btn-jump-unread">${ICONS.bell}${esc(t('unreadNotes', { n: gov.unreadHumanCount }))}</button>`
+              : `<span class="section-sub">${esc(t('autoInjectActive'))}</span>`
           }
         </div>
       </div>
@@ -637,15 +1114,15 @@ function renderDualFleetHero(swarm, fleet) {
       <div class="fleet-bento">
         <div class="fleet-tile gemini">
           <div class="fleet-tile-head">
-            <span class="fleet-name" style="color:var(--blue);">${ICONS.spark}<span style="color:var(--text-1);">Gemini · Neon Swarm</span></span>
+            <span class="fleet-name" style="color:var(--blue);">${ICONS.spark}<span style="color:var(--text-1);">${esc(t('geminiSwarm'))}</span></span>
             <span class="chip ${g.running ? 'gemini' : ''} tabular">
-              ${g.running ? `${g.running} Active` : g.stale ? `${g.stale} Stale` : 'Standby'}
+              ${g.running ? esc(t('activeCount', { n: g.running })) : g.stale ? esc(t('staleCount', { n: g.stale })) : esc(t('standby'))}
             </span>
           </div>
           <div class="fleet-kpis tabular">
-            <div class="kpi-item"><span class="kpi-val">${g.total}</span><span class="kpi-label">Nodes (${g.subagents} sub)</span></div>
-            <div class="kpi-item"><span class="kpi-val">${g.turns}</span><span class="kpi-label">Turns</span></div>
-            <div class="kpi-item"><span class="kpi-val">${g.messages}</span><span class="kpi-label">Posts</span></div>
+            <div class="kpi-item"><span class="kpi-val">${g.total}</span><span class="kpi-label">${esc(t('nodesSub', { sub: g.subagents }))}</span></div>
+            <div class="kpi-item"><span class="kpi-val">${g.turns}</span><span class="kpi-label">${esc(t('turnsLabel'))}</span></div>
+            <div class="kpi-item"><span class="kpi-val">${g.messages}</span><span class="kpi-label">${esc(t('postsLabel'))}</span></div>
           </div>
           <div class="model-chips">
             ${
@@ -659,20 +1136,20 @@ function renderDualFleetHero(swarm, fleet) {
 
         <div class="fleet-tile codex">
           <div class="fleet-tile-head">
-            <span class="fleet-name" style="color:var(--green);">${ICONS.terminal}<span style="color:var(--text-1);">GPT · Astra Swarm</span></span>
+            <span class="fleet-name" style="color:var(--green);">${ICONS.terminal}<span style="color:var(--text-1);">${esc(t('codexSwarm'))}</span></span>
             <span class="chip ${c.running ? 'codex' : ''} tabular">
-              ${c.running ? `${c.running} Running` : c.total ? 'Idle' : 'Standby'}
+              ${c.running ? esc(t('runningCount', { n: c.running })) : c.total ? esc(t('idle')) : esc(t('standby'))}
             </span>
           </div>
           <div class="fleet-kpis tabular">
-            <div class="kpi-item"><span class="kpi-val">${c.total}</span><span class="kpi-label">Workers (${c.worktrees} wt)</span></div>
-            <div class="kpi-item"><span class="kpi-val">${fmtNum(c.totalOut)}</span><span class="kpi-label">Output Tok</span></div>
-            <div class="kpi-item"><span class="kpi-val">${c.turns}</span><span class="kpi-label">Turns</span></div>
+            <div class="kpi-item"><span class="kpi-val">${c.total}</span><span class="kpi-label">${esc(t('workersWt', { wt: c.worktrees }))}</span></div>
+            <div class="kpi-item"><span class="kpi-val">${fmtNum(c.totalOut)}</span><span class="kpi-label">${esc(t('outputTokLabel'))}</span></div>
+            <div class="kpi-item"><span class="kpi-val">${c.turns}</span><span class="kpi-label">${esc(t('turnsLabel'))}</span></div>
           </div>
           <div class="micro-bar-wrap tabular">
-            <span>Cache ${c.cachePct}%</span>
+            <span>${esc(t('cachePct', { pct: c.cachePct }))}</span>
             <div class="micro-bar"><div class="micro-bar-fill" style="width:${c.cachePct}%"></div></div>
-            <span>in ${fmtNum(c.totalIn)}</span>
+            <span>${esc(t('inTok', { n: fmtNum(c.totalIn) }))}</span>
           </div>
         </div>
       </div>
@@ -726,10 +1203,10 @@ function renderOverview(swarm, workers) {
       showGemini
         ? `<section class="fleet-section">
             <div class="section-header">
-              <span class="section-title" style="color:var(--blue);">${ICONS.spark}<span style="color:var(--text-2);">Gemini · Neon Swarm</span></span>
-              <span class="section-sub tabular">${geminiWorkers.length} agent${geminiWorkers.length === 1 ? '' : 's'} · Coordinator &amp; Subagents</span>
+              <span class="section-title" style="color:var(--blue);">${ICONS.spark}<span style="color:var(--text-2);">${esc(t('geminiSwarm'))}</span></span>
+              <span class="section-sub tabular">${esc(t('agentsSub', { n: geminiWorkers.length }))}</span>
             </div>
-            ${geminiWorkers.length ? renderFleetGroup(geminiWorkers, useCompact) : '<div class="empty">No Gemini workers registered yet.</div>'}
+            ${geminiWorkers.length ? renderFleetGroup(geminiWorkers, useCompact) : `<div class="empty">${esc(t('noGeminiWorkers'))}</div>`}
           </section>`
         : ''
     }
@@ -738,10 +1215,10 @@ function renderOverview(swarm, workers) {
       showCodex
         ? `<section class="fleet-section">
             <div class="section-header">
-              <span class="section-title" style="color:var(--green);">${ICONS.terminal}<span style="color:var(--text-2);">GPT · Astra Swarm</span></span>
-              <span class="section-sub tabular">${codexWorkers.length} worker${codexWorkers.length === 1 ? '' : 's'} · max ${swarm.maxConcurrentCodex || 2} concurrent</span>
+              <span class="section-title" style="color:var(--green);">${ICONS.terminal}<span style="color:var(--text-2);">${esc(t('codexSwarm'))}</span></span>
+              <span class="section-sub tabular">${esc(t('workersConcurrentSub', { n: codexWorkers.length, m: swarm.maxConcurrentCodex || 2 }))}</span>
             </div>
-            ${codexWorkers.length ? renderFleetGroup(codexWorkers, useCompact) : '<div class="empty">No GPT-6.3-Astra workers spawned yet.</div>'}
+            ${codexWorkers.length ? renderFleetGroup(codexWorkers, useCompact) : `<div class="empty">${esc(t('noCodexWorkers'))}</div>`}
           </section>`
         : ''
     }
@@ -750,8 +1227,8 @@ function renderOverview(swarm, workers) {
       showManual
         ? `<section class="fleet-section">
             <div class="section-header">
-              <span class="section-title">Human-in-the-Loop Manual Slots</span>
-              <span class="section-sub tabular">${manualWorkers.length} slot${manualWorkers.length === 1 ? '' : 's'}</span>
+              <span class="section-title">${esc(t('manualSectionTitle'))}</span>
+              <span class="section-sub tabular">${esc(t('slotsSub', { n: manualWorkers.length }))}</span>
             </div>
             <div class="workers-grid">${manualWorkers.map(renderWorkerCard).join('')}</div>
           </section>`
@@ -761,14 +1238,14 @@ function renderOverview(swarm, workers) {
     <div class="panel">
       <div class="panel-head">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="panel-title">Unified Activity Timeline</span>
+          <span class="panel-title">${esc(t('timelineTitle'))}</span>
           <div class="filter-pills">
-            <button class="filter-pill ${state.timelineFilter === 'all' ? 'active' : ''}" data-tl-filter="all">All</button>
+            <button class="filter-pill ${state.timelineFilter === 'all' ? 'active' : ''}" data-tl-filter="all">${esc(t('filterAll'))}</button>
             <button class="filter-pill gemini ${state.timelineFilter === 'gemini' ? 'active' : ''}" data-tl-filter="gemini">Gemini · Neon</button>
             <button class="filter-pill codex ${state.timelineFilter === 'codex' ? 'active' : ''}" data-tl-filter="codex">GPT · Astra</button>
           </div>
         </div>
-        <span class="section-sub tabular">${hasRunningWorkers() ? 'Live · 2s delta sync' : 'Idle · 5s delta sync'}</span>
+        <span class="section-sub tabular">${esc(hasRunningWorkers() ? t('liveDeltaSync') : t('idleDeltaSync'))}</span>
       </div>
       <div class="timeline-list" data-scroll-id="main-timeline">
         ${
@@ -785,7 +1262,7 @@ function renderOverview(swarm, workers) {
                   </div>`,
                 )
                 .join('')
-            : '<div style="font-size:12px;color:var(--text-3);padding:8px 4px;">No activity recorded for this filter yet.</div>'
+            : `<div style="font-size:12px;color:var(--text-3);padding:8px 4px;">${esc(t('noActivityFilter'))}</div>`
         }
       </div>
     </div>
@@ -810,8 +1287,8 @@ function renderBoard() {
       pinnedMsgs.length
         ? `<div class="pinned-deck">
             <div class="panel-head">
-              <span class="panel-title" style="color:var(--indigo);">${ICONS.pin}<span>Pinned Goal, Contracts &amp; Decisions (Always Retained in Context)</span></span>
-              <span class="section-sub tabular">${pinnedMsgs.length} item${pinnedMsgs.length === 1 ? '' : 's'}</span>
+              <span class="panel-title" style="color:var(--indigo);">${ICONS.pin}<span>${esc(t('pinnedDeckTitle'))}</span></span>
+              <span class="section-sub tabular">${esc(t('itemsCount', { n: pinnedMsgs.length }))}</span>
             </div>
             ${pinnedMsgs
               .slice(-5)
@@ -820,10 +1297,10 @@ function renderBoard() {
                 (m) => `
                 <div class="pinned-item">
                   <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                    <span class="chip indigo" style="margin-right:6px;">${esc(m.kind)}</span>
+                    <span class="chip indigo" style="margin-right:6px;">${esc(tKind(m.kind))}</span>
                     <strong>#${m.id}</strong> · ${esc(m.summary || m.content.slice(0, 120))}
                   </div>
-                  ${m.fullPath ? `<button class="sm quiet" data-action="open-file" data-path="${esc(m.fullPath)}">Open .md</button>` : ''}
+                  ${m.fullPath ? `<button class="sm quiet" data-action="open-file" data-path="${esc(m.fullPath)}">${esc(t('openMd'))}</button>` : ''}
                 </div>`,
               )
               .join('')}
@@ -833,13 +1310,13 @@ function renderBoard() {
 
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div class="filter-pills">
-        <button class="filter-pill ${state.boardFleetFilter === 'all' ? 'active' : ''}" data-board-fleet="all">All</button>
+        <button class="filter-pill ${state.boardFleetFilter === 'all' ? 'active' : ''}" data-board-fleet="all">${esc(t('filterAll'))}</button>
         <button class="filter-pill gemini ${state.boardFleetFilter === 'gemini' ? 'active' : ''}" data-board-fleet="gemini">Gemini · Neon</button>
         <button class="filter-pill codex ${state.boardFleetFilter === 'codex' ? 'active' : ''}" data-board-fleet="codex">GPT · Astra</button>
-        <button class="filter-pill ${state.boardFleetFilter === 'human' ? 'active' : ''}" data-board-fleet="human">Human</button>
+        <button class="filter-pill ${state.boardFleetFilter === 'human' ? 'active' : ''}" data-board-fleet="human">${esc(t('filterHuman'))}</button>
       </div>
       <select id="board-author-filter">
-        <option value="all" ${state.boardAuthorFilter === 'all' ? 'selected' : ''}>All authors (${state.board.length})</option>
+        <option value="all" ${state.boardAuthorFilter === 'all' ? 'selected' : ''}>${esc(t('allAuthors', { n: state.board.length }))}</option>
         ${authors.map((a) => `<option value="${esc(a)}" ${state.boardAuthorFilter === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
       </select>
     </div>
@@ -862,26 +1339,26 @@ function renderBoard() {
                   <article class="msg-card type-${esc(typeCls)}">
                     <div class="msg-head">
                       <div class="msg-author">
-                        <span class="chip ${chipCls}">${esc(typeCls === 'codex' ? 'GPT · Astra' : typeCls === 'gemini' ? 'Gemini · Neon' : typeCls)}</span>
+                        <span class="chip ${chipCls}">${esc(tAuthorType(typeCls))}</span>
                         <span>${esc(m.author)}</span>
                         ${m.to ? `<span style="color:var(--text-3);font-weight:400;">→ @${esc(m.to)}</span>` : ''}
-                        <span class="chip">${esc(m.kind || 'update')}</span>
-                        ${m.pinned ? `<span class="chip indigo">${ICONS.pin}Pinned</span>` : ''}
+                        <span class="chip">${esc(tKind(m.kind || 'update'))}</span>
+                        ${m.pinned ? `<span class="chip indigo">${ICONS.pin}${esc(t('pinnedChip'))}</span>` : ''}
                       </div>
                       <div class="msg-meta tabular">#${m.id} · R${m.round || 1} · ${esc(fmtTime(m.ts))}</div>
                     </div>
                     <div class="msg-body">${renderMarkdownSafe(shownText)}</div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                       <div class="msg-artifacts">
-                        ${m.fullPath ? `<button class="sm" data-action="open-file" data-path="${esc(m.fullPath)}">Full .md</button>` : ''}
+                        ${m.fullPath ? `<button class="sm" data-action="open-file" data-path="${esc(m.fullPath)}">${esc(t('fullMd'))}</button>` : ''}
                         ${(m.artifacts || [])
-                          .map((a) => `<button class="sm" data-action="open-file" data-path="${esc(a)}">Open ${esc(String(a).split(/[\\/]/).pop())}</button>`)
+                          .map((a) => `<button class="sm" data-action="open-file" data-path="${esc(a)}">${esc(t('openArtifact', { name: String(a).split(/[\\/]/).pop() }))}</button>`)
                           .join('')}
                       </div>
                       ${
                         isLong
                           ? `<button class="sm quiet" data-action="toggle-msg" data-msg-id="${m.id}">
-                              ${expanded ? 'Show less' : `Expand (${fmtNum(raw.length)} chars)`}
+                              ${expanded ? esc(t('showLess')) : esc(t('expandChars', { n: fmtNum(raw.length) }))}
                             </button>`
                           : ''
                       }
@@ -890,18 +1367,18 @@ function renderBoard() {
                 `;
               })
               .join('')
-          : '<div class="empty"><div class="empty-title">No Matching Messages</div><div>Adjust the fleet or author filter.</div></div>'
+          : `<div class="empty"><div class="empty-title">${esc(t('noMatchingMsgs'))}</div><div>${esc(t('adjustFilter'))}</div></div>`
       }
     </div>
 
     <div class="composer">
-      <div class="panel-title">${ICONS.bell}<span>Steering Note (Auto-Injected into Next Model Turn)</span></div>
-      <textarea id="human-note-input" placeholder="Send guidance, stop orders, or a decision to Gemini Neon + GPT-6.3-Astra…">${esc(state.humanDraft)}</textarea>
+      <div class="panel-title">${ICONS.bell}<span>${esc(t('steeringTitle'))}</span></div>
+      <textarea id="human-note-input" placeholder="${esc(t('steeringPlaceholder'))}">${esc(state.humanDraft)}</textarea>
       <div class="composer-row">
-        <span class="section-sub">Persisted to board.jsonl · Auto-delivered via PreInvocation hook &amp; tool banners</span>
+        <span class="section-sub">${esc(t('steeringHelp'))}</span>
         <div style="display:flex;gap:6px;">
-          <button id="btn-post-note">Queue Note</button>
-          ${state.canMessage ? '<button id="btn-post-notify" class="primary">Post &amp; Wake Coordinator</button>' : ''}
+          <button id="btn-post-note">${esc(t('queueNoteBtn'))}</button>
+          ${state.canMessage ? `<button id="btn-post-notify" class="primary">${esc(t('postWakeBtn'))}</button>` : ''}
         </div>
       </div>
     </div>
@@ -913,8 +1390,8 @@ function renderManual(workers) {
   if (!manualWorkers.length) {
     return `
       <div class="empty">
-        <div class="empty-title">No Manual Slots Active</div>
-        <div>Ask Antigravity to spawn a zero-automation manual user slot whenever you want human-in-the-loop review.</div>
+        <div class="empty-title">${esc(t('noManualTitle'))}</div>
+        <div>${esc(t('noManualDesc'))}</div>
       </div>
     `;
   }
@@ -927,27 +1404,27 @@ function renderManual(workers) {
         <div class="panel">
           <div class="panel-head">
             <div style="display:flex;align-items:center;gap:8px;">
-              <span class="chip manual">Manual</span>
+              <span class="chip manual">${esc(t('manualChip'))}</span>
               <span class="panel-title">${esc(w.name)}</span>
               <span class="section-sub">${esc(w.role || '')}</span>
             </div>
             ${renderStatusBadge(w)}
           </div>
           <div class="model-chips">
-            <span class="chip tabular">Round ${m.round || 1}</span>
-            ${m.briefPath ? `<span class="chip mono" title="${esc(m.briefPath)}">Brief: ${esc(shortPath(m.briefPath))}</span>` : ''}
-            ${m.replyPath ? `<span class="chip mono" title="${esc(m.replyPath)}">Reply: ${esc(shortPath(m.replyPath))}</span>` : ''}
+            <span class="chip tabular">${esc(t('roundNum', { r: m.round || 1 }))}</span>
+            ${m.briefPath ? `<span class="chip mono" title="${esc(m.briefPath)}">${esc(t('briefPrefix', { p: shortPath(m.briefPath) }))}</span>` : ''}
+            ${m.replyPath ? `<span class="chip mono" title="${esc(m.replyPath)}">${esc(t('replyPrefix', { p: shortPath(m.replyPath) }))}</span>` : ''}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${m.briefPath ? `<button class="sm" data-action="open-file" data-path="${esc(m.briefPath)}">Open Brief</button>` : ''}
-            ${m.briefPreview ? `<button class="sm" data-action="copy-brief" data-worker="${esc(w.name)}">Copy Brief</button>` : ''}
-            <button class="sm" data-action="manual-load-file" data-worker="${esc(w.name)}">Load from Reply File</button>
+            ${m.briefPath ? `<button class="sm" data-action="open-file" data-path="${esc(m.briefPath)}">${esc(t('openBrief'))}</button>` : ''}
+            ${m.briefPreview ? `<button class="sm" data-action="copy-brief" data-worker="${esc(w.name)}">${esc(t('copyBrief'))}</button>` : ''}
+            <button class="sm" data-action="manual-load-file" data-worker="${esc(w.name)}">${esc(t('loadReplyFile'))}</button>
           </div>
           ${m.briefPreview ? `<div class="code-well">${esc(m.briefPreview)}</div>` : ''}
-          <textarea data-manual-draft="${esc(w.name)}" placeholder="Paste manual reply here…" style="width:100%;min-height:88px;resize:vertical;">${esc(draft)}</textarea>
+          <textarea data-manual-draft="${esc(w.name)}" placeholder="${esc(t('pasteReplyPlaceholder'))}" style="width:100%;min-height:88px;resize:vertical;">${esc(draft)}</textarea>
           <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
-            <button data-action="manual-submit" data-worker="${esc(w.name)}">Submit to Board</button>
-            ${state.canMessage ? `<button class="primary" data-action="manual-submit-notify" data-worker="${esc(w.name)}">Submit &amp; Notify Coordinator</button>` : ''}
+            <button data-action="manual-submit" data-worker="${esc(w.name)}">${esc(t('submitBoardBtn'))}</button>
+            ${state.canMessage ? `<button class="primary" data-action="manual-submit-notify" data-worker="${esc(w.name)}">${esc(t('submitNotifyBtn'))}</button>` : ''}
           </div>
         </div>
       `;
@@ -956,7 +1433,7 @@ function renderManual(workers) {
 }
 
 function renderDiffHtml(diffText) {
-  if (!diffText) return '<div class="empty">No diff changes yet.</div>';
+  if (!diffText) return `<div class="empty">${esc(t('noDiffChanges'))}</div>`;
   const html = diffText
     .split(/\r?\n/)
     .map((line) => {
@@ -974,8 +1451,8 @@ function renderDiffs(workers) {
   if (!wtWorkers.length) {
     return `
       <div class="empty">
-        <div class="empty-title">No Active Isolated Worktrees</div>
-        <div>Spawn a Codex worker with <code>mode: "worktree"</code> (and optional <code>ownedPaths</code>) to inspect diffs and enforce the 3-stage Merge Gate here.</div>
+        <div class="empty-title">${esc(t('noWorktreesTitle'))}</div>
+        <div>${t('noWorktreesDesc')}</div>
       </div>
     `;
   }
@@ -993,57 +1470,57 @@ function renderDiffs(workers) {
     <div class="panel">
       <div class="panel-head">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <span class="panel-title">${ICONS.branch}<span>Worktree Diff &amp; Merge Gate</span></span>
+          <span class="panel-title">${ICONS.branch}<span>${esc(t('diffsTitle'))}</span></span>
           <select id="diff-worker-select">
             ${wtWorkers
               .map((w) => `<option value="${esc(w.name)}" ${w.name === activeName ? 'selected' : ''}>${esc(w.name)} · ${esc(w.worktree.branch)}</option>`)
               .join('')}
           </select>
-          <button class="sm" id="btn-reload-diff">${ICONS.refresh}Reload</button>
+          <button class="sm" id="btn-reload-diff">${ICONS.refresh}${esc(t('reloadBtn'))}</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${
             gate.humanApproved
-              ? `<button class="sm warn-btn" id="btn-revoke-merge" data-worker="${esc(activeName)}">Revoke Approval</button>`
-              : `<button class="sm approve" id="btn-approve-merge" data-worker="${esc(activeName)}">${ICONS.check}Approve Merge</button>`
+              ? `<button class="sm warn-btn" id="btn-revoke-merge" data-worker="${esc(activeName)}">${esc(t('revokeApprovalBtn'))}</button>`
+              : `<button class="sm approve" id="btn-approve-merge" data-worker="${esc(activeName)}">${ICONS.check}${esc(t('approveMergeBtn'))}</button>`
           }
-          ${state.canMessage ? '<button class="sm primary" id="btn-ask-merge">Ask Coordinator to Merge</button>' : ''}
+          ${state.canMessage ? `<button class="sm primary" id="btn-ask-merge">${esc(t('askMergeBtn'))}</button>` : ''}
         </div>
       </div>
 
       <div class="gate-pipeline">
         <div class="gate-step ${gate.dryOk ? 'pass' : ''}">
-          <span class="gate-step-label">1. Dry-Run Check</span>
-          <span class="gate-step-val">${gate.dryOk ? `${ICONS.check}Verified` : 'Pending'}</span>
-          <span class="gate-step-sub">${gate.dryOk ? 'Clean patch apply verified' : 'Required before merge apply'}</span>
+          <span class="gate-step-label">${esc(t('stage1Label'))}</span>
+          <span class="gate-step-val">${gate.dryOk ? `${ICONS.check}${esc(t('stage1Pass'))}` : esc(t('stage1Pending'))}</span>
+          <span class="gate-step-sub">${esc(gate.dryOk ? t('stage1PassSub') : t('stage1PendingSub'))}</span>
         </div>
         <div class="gate-step ${gate.auditBlock ? 'block' : gate.auditPass ? 'pass' : ''}">
-          <span class="gate-step-label">2. Independent Audit</span>
-          <span class="gate-step-val">${gate.auditBlock ? `${ICONS.alert}VETOED` : gate.auditPass ? `${ICONS.shieldCheck}PASS` : strictGate ? 'Required' : 'Optional'}</span>
-          <span class="gate-step-sub">${gate.auditReviewer ? `by ${esc(gate.auditReviewer)}` : 'Via gate_review tool'}</span>
+          <span class="gate-step-label">${esc(t('stage2Label'))}</span>
+          <span class="gate-step-val">${gate.auditBlock ? `${ICONS.alert}${esc(t('stage2Veto'))}` : gate.auditPass ? `${ICONS.shieldCheck}${esc(t('stage2Pass'))}` : esc(strictGate ? t('stage2Required') : t('stage2Optional'))}</span>
+          <span class="gate-step-sub">${gate.auditReviewer ? esc(t('stage2By', { name: gate.auditReviewer })) : esc(t('stage2Hint'))}</span>
         </div>
         <div class="gate-step ${gate.humanApproved ? 'pass' : ''}">
-          <span class="gate-step-label">3. Human Boss Gate</span>
-          <span class="gate-step-val">${gate.humanApproved ? `${ICONS.check}Approved` : 'Not Signed'}</span>
-          <span class="gate-step-sub">${gate.fp ? `Bound to fp:${esc(gate.fp.slice(0, 8))}` : 'Fingerprint locked'}</span>
+          <span class="gate-step-label">${esc(t('stage3Label'))}</span>
+          <span class="gate-step-val">${gate.humanApproved ? `${ICONS.check}${esc(t('stage3Approved'))}` : esc(t('stage3Unsigned'))}</span>
+          <span class="gate-step-sub">${gate.fp ? esc(t('stage3Bound', { fp: gate.fp.slice(0, 8) })) : esc(t('stage3Hint'))}</span>
         </div>
       </div>
 
       <div class="model-chips">
-        <span class="chip mono">branch ${esc(activeWorker?.worktree?.branch || '')}</span>
-        <span class="chip mono">base ${esc((activeWorker?.worktree?.baseCommit || '').slice(0, 8))}</span>
-        ${activeWorker?.ownedPaths?.length ? `<span class="chip mono">${ICONS.lock}owns: ${esc(activeWorker.ownedPaths.join(', '))}</span>` : '<span class="chip">Unrestricted paths</span>'}
+        <span class="chip mono">${esc(t('branchChip', { b: activeWorker?.worktree?.branch || '' }))}</span>
+        <span class="chip mono">${esc(t('baseChip', { c: (activeWorker?.worktree?.baseCommit || '').slice(0, 8) }))}</span>
+        ${activeWorker?.ownedPaths?.length ? `<span class="chip mono">${ICONS.lock}${esc(t('ownsChip', { p: activeWorker.ownedPaths.join(', ') }))}</span>` : `<span class="chip">${esc(t('unrestrictedPaths'))}</span>`}
       </div>
 
       ${
         violations.length
-          ? `<div class="alert-box danger">${ICONS.alert}<span><strong>Territory Lock Violation:</strong> edited files outside ownedPaths: <code>${esc(violations.join(', '))}</code></span></div>`
+          ? `<div class="alert-box danger">${ICONS.alert}<span><strong>${esc(t('territoryViolationTitle'))}</strong> ${esc(t('territoryViolationBody'))} <code>${esc(violations.join(', '))}</code></span></div>`
           : ''
       }
 
       ${
         state.diffLoading
-          ? '<div class="empty">Loading unified diff…</div>'
+          ? `<div class="empty">${esc(t('loadingDiff'))}</div>`
           : state.diffData?.error
             ? `<div class="empty">${esc(state.diffData.error)}</div>`
             : state.diffData
@@ -1051,7 +1528,7 @@ function renderDiffs(workers) {
                 ${state.diffData.stat ? `<div class="code-well" style="max-height:130px;">${esc(state.diffData.stat)}</div>` : ''}
                 ${renderDiffHtml(state.diffData.diff)}
               `
-              : '<div class="empty">Click Reload to inspect worktree changes.</div>'
+              : `<div class="empty">${esc(t('clickReloadDiff'))}</div>`
       }
     </div>
   `;
@@ -1088,18 +1565,18 @@ function render() {
   const cHealth = state.codexHealth;
   const cCls = !cHealth ? 'warn' : cHealth.found && cHealth.authPresent ? 'codex' : 'err';
   const cText = !cHealth
-    ? 'Codex…'
+    ? t('codexChecking')
     : cHealth.found
       ? `${cHealth.defaultModel || 'GPT-6.3-Astra'}${fleet?.codex?.running ? ` · ${fleet.codex.running}` : ''}`
-      : 'Codex missing';
+      : t('codexMissing');
   const gText = `${gHealth.engine || 'Gemini Neon'}${gHealth.activeCount ? ` · ${gHealth.activeCount}` : ''}`;
 
   let contentHtml = '';
   if (!swarm) {
     contentHtml = `
       <div class="empty">
-        <div class="empty-title">Ready for Dual-Fleet Collaboration</div>
-        <div>Start a Cross-Swarm session to orchestrate <strong>Gemini · Neon Swarm</strong> and <strong>GPT · Astra Swarm</strong> with hard governance gates.</div>
+        <div class="empty-title">${esc(t('readyTitle'))}</div>
+        <div>${t('readyDesc')}</div>
       </div>
     `;
   } else {
@@ -1108,18 +1585,18 @@ function render() {
       <div class="nav-row">
         <div class="segmented" role="tablist">
           <button class="seg-btn ${state.activeTab === 'overview' ? 'active' : ''}" data-tab="overview">
-            Overview <span class="seg-count tabular">${workers.length}</span>
+            ${esc(t('tabOverview'))} <span class="seg-count tabular">${workers.length}</span>
           </button>
           <button class="seg-btn ${state.activeTab === 'board' ? 'active' : ''}" data-tab="board">
-            Board <span class="seg-count tabular">${state.board.length}</span>
+            ${esc(t('tabBoard'))} <span class="seg-count tabular">${state.board.length}</span>
           </button>
           <button class="seg-btn ${state.activeTab === 'diffs' ? 'active' : ''}" data-tab="diffs">
-            Diffs &amp; Gate <span class="seg-count tabular">${wtCount}</span>
+            ${esc(t('tabDiffs'))} <span class="seg-count tabular">${wtCount}</span>
           </button>
           ${
             manualCount > 0 || state.activeTab === 'manual'
               ? `<button class="seg-btn ${state.activeTab === 'manual' ? 'active' : ''}" data-tab="manual">
-                  Manual <span class="seg-count tabular">${manualCount}</span>
+                  ${esc(t('tabManual'))} <span class="seg-count tabular">${manualCount}</span>
                 </button>`
               : ''
           }
@@ -1129,12 +1606,12 @@ function render() {
           state.activeTab === 'overview'
             ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <div class="filter-pills">
-                  <button class="filter-pill ${state.fleetFilter === 'all' ? 'active' : ''}" data-fleet-filter="all">All</button>
-                  <button class="filter-pill gemini ${state.fleetFilter === 'gemini' ? 'active' : ''}" data-fleet-filter="gemini">Neon</button>
-                  <button class="filter-pill codex ${state.fleetFilter === 'codex' ? 'active' : ''}" data-fleet-filter="codex">Astra</button>
+                  <button class="filter-pill ${state.fleetFilter === 'all' ? 'active' : ''}" data-fleet-filter="all">${esc(t('filterAll'))}</button>
+                  <button class="filter-pill gemini ${state.fleetFilter === 'gemini' ? 'active' : ''}" data-fleet-filter="gemini">${esc(t('filterNeon'))}</button>
+                  <button class="filter-pill codex ${state.fleetFilter === 'codex' ? 'active' : ''}" data-fleet-filter="codex">${esc(t('filterAstra'))}</button>
                 </div>
-                <button class="sm quiet" id="btn-toggle-density" title="Toggle Card / Compact List density">
-                  ${useCompact ? `${ICONS.grid}Cards` : `${ICONS.rows}Compact`}
+                <button class="sm quiet" id="btn-toggle-density" title="${esc(t('densityTip'))}">
+                  ${useCompact ? `${ICONS.grid}${esc(t('densityCards'))}` : `${ICONS.rows}${esc(t('densityCompact'))}`}
                 </button>
               </div>`
             : ''
@@ -1179,14 +1656,18 @@ function render() {
       <div class="topbar-controls">
         ${
           state.swarms.length
-            ? `<select id="swarm-select" aria-label="Select Swarm">
+            ? `<select id="swarm-select" aria-label="${esc(t('selectSwarm'))}">
                 ${state.swarms
                   .map((s) => `<option value="${esc(s.id)}" ${s.id === state.selectedSwarmId ? 'selected' : ''}>${esc(s.title)} · ${esc(s.id.slice(-6))}</option>`)
                   .join('')}
               </select>`
             : ''
         }
-        <button id="btn-refresh" title="Sync now">${ICONS.refresh}Sync</button>
+        <div class="lang-switch" role="group" aria-label="${esc(t('langSwitchTitle'))}" title="${esc(t('langSwitchTitle'))}">
+          <button type="button" class="lang-btn ${state.lang === 'zh-CN' ? 'active' : ''}" data-lang="zh-CN">中文</button>
+          <button type="button" class="lang-btn ${state.lang === 'en' ? 'active' : ''}" data-lang="en">EN</button>
+        </div>
+        <button id="btn-refresh" title="${esc(t('syncNow'))}">${ICONS.refresh}${esc(t('sync'))}</button>
       </div>
     </header>
     ${contentHtml}
@@ -1196,6 +1677,10 @@ function render() {
 }
 
 function bindEvents() {
+  document.querySelectorAll('[data-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => switchLang(btn.getAttribute('data-lang')));
+  });
+
   document.getElementById('btn-refresh')?.addEventListener('click', () => {
     state.stateVersion = null;
     refreshState(true);
@@ -1322,9 +1807,9 @@ function bindEvents() {
       const w = state.swarm?.workers?.[btn.getAttribute('data-worker')];
       try {
         await navigator.clipboard.writeText(w?.manual?.briefPreview || '');
-        showToast('Brief copied');
+        showToast(t('briefCopied'));
       } catch {
-        showToast('Copy failed — use Open Brief');
+        showToast(t('copyFailed'));
       }
     });
   });
@@ -1387,7 +1872,7 @@ function bindEvents() {
         text: `[Cross-Swarm] Please inspect the worktree diff for "${w}" in swarm ${state.swarm.id} using worker_diff, ensure Dry-Run & Merge Gate requirements pass, and run worker_merge.`,
       }],
     });
-    showToast('Merge request sent to Coordinator');
+    showToast(t('mergeReqSent'));
   });
 }
 
@@ -1401,6 +1886,10 @@ app.ontoolresult = (result) => {
 app.onhostcontextchanged = (ctx) => {
   if (ctx?.theme) applyTheme(ctx.theme);
   if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  if (!state.langExplicit && ctx?.locale) {
+    applyLang(detectDefaultLang(ctx.locale), { explicit: false });
+    renderPreservingScroll();
+  }
 };
 
 async function boot() {
@@ -1412,12 +1901,15 @@ async function boot() {
     const ctx = app.getHostContext();
     if (ctx?.theme) applyTheme(ctx.theme);
     if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+    if (!state.langExplicit && ctx?.locale) {
+      applyLang(detectDefaultLang(ctx.locale), { explicit: false });
+    }
     startElapsedTicker();
     await refreshState(true);
   } catch (err) {
     const root = document.getElementById('root');
     if (root) {
-      root.innerHTML = `<div class="empty"><div class="empty-title">Connection Error</div><div>${esc(err?.message || err)}</div></div>`;
+      root.innerHTML = `<div class="empty"><div class="empty-title">${esc(t('connectionError'))}</div><div>${esc(err?.message || err)}</div></div>`;
     }
   }
 }

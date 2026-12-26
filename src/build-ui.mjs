@@ -17,6 +17,7 @@ const built = await esbuild.build({
   bundle: true,
   format: 'esm',
   minify: true,
+  charset: 'utf8',
   write: false,
   target: ['es2022'],
   platform: 'browser',

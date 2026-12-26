@@ -22,8 +22,8 @@ A zero-native-dependency Antigravity plugin for **hard-gated dual-fleet cross-ag
   - 600ms write throttling for `swarm.json` during Codex streaming + Windows `EPERM`/`EBUSY` exponential retry on atomic JSON read/write.
   - Event-driven `fs.watch` in `bin/wait-job.mjs` (replacing 1.5s polling) and `sinceVersion` delta fast-path in `app_get_state`.
   - Fixed macOS/Linux process-group termination (`detached: true` on non-Windows `spawn`).
-- **Refined Apple HIG × Linear × Vercel/Stripe Live Dashboard**:
-  - Crisp 14px stroke SVG icon system, adaptive Dark (`#09090B`) / Light (`#F5F5F7`) themes, Hero Governance Control Bar (`Strict Gate` live toggle, `Dry-Run` badge, `Pinned` count, unread human alerts), **Cards / Compact Linear List density toggle** (auto-compact at `>=7` workers), **Pinned Contracts Deck**, and a **3-Stage Stripe-style Merge Gate Pipeline** (`1. Dry-Run` → `2. Independent Audit` → `3. Human Boss Gate`) with 1-click **Approve Merge**.
+- **Refined Apple HIG × Linear × Vercel/Stripe Live Dashboard (Bilingual EN / 简体中文)**:
+  - Crisp 14px stroke SVG icon system, adaptive Dark (`#09090B`) / Light (`#F5F5F7`) themes, instant persistent **EN / 中文** interface language switcher, Hero Governance Control Bar (`Strict Gate` live toggle, `Dry-Run` badge, `Pinned` count, unread human alerts), **Cards / Compact Linear List density toggle** (auto-compact at `>=7` workers), **Pinned Contracts Deck**, and a **3-Stage Stripe-style Merge Gate Pipeline** (`1. Dry-Run` → `2. Independent Audit` → `3. Human Boss Gate`) with 1-click **Approve Merge**.
 
 ## Multi-Device Sync (Existing Devices with v0.1.0 / v0.2.0)
 
