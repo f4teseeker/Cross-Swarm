@@ -1,0 +1,32 @@
+{
+  "cross-swarm-gemini-telemetry": {
+    "PostToolUse": [
+      {
+        "matcher": "invoke_subagent|swarm",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./bin/hook-telemetry.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./bin/hook-telemetry.mjs",
+        "timeout": 5
+      }
+    ]
+  },
+  "cross-swarm-human-steering": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./bin/hook-telemetry.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

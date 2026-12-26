@@ -294,6 +294,7 @@ export class CodexRunner extends EventEmitter {
 
     const proc = spawn(codexBin, args, {
       cwd: runCwd,
+      detached: process.platform !== 'win32',
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { ...process.env, TERM: 'dumb' },
@@ -311,6 +312,9 @@ export class CodexRunner extends EventEmitter {
       lastAgentMessage: '',
       lastUsage: null,
       timeoutHandle: null,
+      lastSwarmWriteMs: 0,
+      pendingLiveSummary: null,
+      flushTimer: null,
     };
 
     this.activeJobs.set(jobId, jobState);
@@ -337,6 +341,35 @@ export class CodexRunner extends EventEmitter {
 
     let lineBuf = '';
     let stderrTail = '';
+
+    const flushLiveSummary = () => {
+      if (jobState.flushTimer) {
+        clearTimeout(jobState.flushTimer);
+        jobState.flushTimer = null;
+      }
+      if (!jobState.pendingLiveSummary) return;
+      const text = jobState.pendingLiveSummary;
+      jobState.pendingLiveSummary = null;
+      jobState.lastSwarmWriteMs = Date.now();
+      try {
+        this.store.upsertWorker(swarmId, workerName, {
+          liveSummary: text,
+          lastEventAt: new Date().toISOString(),
+        });
+      } catch {
+        // non-fatal during transient lock
+      }
+    };
+
+    const scheduleLiveSummary = (text) => {
+      jobState.pendingLiveSummary = text;
+      const elapsed = Date.now() - jobState.lastSwarmWriteMs;
+      if (elapsed >= 600) {
+        flushLiveSummary();
+      } else if (!jobState.flushTimer) {
+        jobState.flushTimer = setTimeout(flushLiveSummary, 600 - elapsed);
+      }
+    };
 
     const handleLine = (rawLine) => {
       const line = rawLine.trim();
@@ -372,10 +405,7 @@ export class CodexRunner extends EventEmitter {
         detail: summary.detail,
       });
 
-      this.store.upsertWorker(swarmId, workerName, {
-        liveSummary: `${summary.label}${summary.detail ? `: ${clip(summary.detail, 110)}` : ''}`,
-        lastEventAt: new Date().toISOString(),
-      });
+      scheduleLiveSummary(`${summary.label}${summary.detail ? `: ${clip(summary.detail, 110)}` : ''}`);
 
       this.emit('event', { swarmId, workerName, jobId, summary });
     };
@@ -401,6 +431,10 @@ export class CodexRunner extends EventEmitter {
 
     proc.on('close', (code) => {
       if (jobState.timeoutHandle) clearTimeout(jobState.timeoutHandle);
+      if (jobState.flushTimer) {
+        clearTimeout(jobState.flushTimer);
+        jobState.flushTimer = null;
+      }
       if (lineBuf.trim()) handleLine(lineBuf);
       outStream.end();
       errStream.end();

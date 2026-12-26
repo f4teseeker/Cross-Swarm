@@ -2,15 +2,63 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
+
+function sleepSync(ms) {
+  try {
+    Atomics.wait(SLEEP_BUF, 0, 0, Math.max(1, ms));
+  } catch {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      // fallback busy wait
+    }
+  }
+}
+
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
 function atomicWriteJson(filePath, obj) {
   ensureDir(path.dirname(filePath));
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), 'utf8');
-  fs.renameSync(tmp, filePath);
+  const payload = JSON.stringify(obj, null, 2);
+  const delays = [15, 30, 55, 90, 140, 220];
+  let lastErr = null;
+
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    const tmp = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(2).toString('hex')}.tmp`;
+    try {
+      fs.writeFileSync(tmp, payload, 'utf8');
+      fs.renameSync(tmp, filePath);
+      return;
+    } catch (err) {
+      lastErr = err;
+      try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      } catch {
+        // ignore temp cleanup failure
+      }
+      const code = err?.code;
+      const retryable = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES' || code === 'ENOENT';
+      if (!retryable || attempt >= delays.length) break;
+      sleepSync(delays[attempt]);
+    }
+  }
+  throw lastErr;
+}
+
+function readJsonRetry(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  const delays = [10, 25, 50, 90];
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    try {
+      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch (err) {
+      if (attempt >= delays.length) return null;
+      sleepSync(delays[attempt]);
+    }
+  }
+  return null;
 }
 
 function appendJsonLine(filePath, obj) {
@@ -56,6 +104,62 @@ export function inferEffortFromModel(model, explicitEffort = null) {
   return null;
 }
 
+export function normalizeOwnedPattern(p) {
+  let s = String(p || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '');
+  if (!s) return null;
+  s = s.replace(/\/\*\*$/, '/').replace(/\/\*$/, '/');
+  return s;
+}
+
+export function pathMatchesOwned(filePath, ownedPaths) {
+  if (!Array.isArray(ownedPaths) || ownedPaths.length === 0) return true;
+  const norm = String(filePath || '')
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '');
+  for (const raw of ownedPaths) {
+    const pat = normalizeOwnedPattern(raw);
+    if (!pat) continue;
+    if (pat === '*' || pat === '**' || pat === '.') return true;
+    if (pat.endsWith('/')) {
+      if (norm.startsWith(pat)) return true;
+    } else if (pat.includes('*')) {
+      const rx = new RegExp(
+        `^${pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*')}$`,
+      );
+      if (rx.test(norm)) return true;
+    } else if (norm === pat || norm.startsWith(`${pat}/`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function findOwnershipOverlaps(pathsA, pathsB) {
+  const a = (pathsA || []).map(normalizeOwnedPattern).filter(Boolean);
+  const b = (pathsB || []).map(normalizeOwnedPattern).filter(Boolean);
+  if (!a.length || !b.length) return [];
+  const overlaps = [];
+  for (const pa of a) {
+    for (const pb of b) {
+      if (pa === '*' || pa === '**' || pb === '*' || pb === '**') {
+        overlaps.push(`${pa} <-> ${pb}`);
+        continue;
+      }
+      const ba = pa.replace(/\/$/, '');
+      const bb = pb.replace(/\/$/, '');
+      if (ba === bb || ba.startsWith(`${bb}/`) || bb.startsWith(`${ba}/`)) {
+        overlaps.push(`${pa} <-> ${pb}`);
+      }
+    }
+  }
+  return overlaps;
+}
+
 function ensureGitExclude(workspace) {
   if (!workspace) return;
   const excludePath = path.join(workspace, '.git', 'info', 'exclude');
@@ -92,6 +196,12 @@ export class SwarmStore {
     return path.join(this.swarmDir(swarmId), 'board.jsonl');
   }
 
+  boardMdDir(swarmId) {
+    const d = path.join(this.swarmDir(swarmId), 'board_md');
+    ensureDir(d);
+    return d;
+  }
+
   eventsFile(swarmId, workerName) {
     return path.join(this.swarmDir(swarmId), 'events', `${workerName}.jsonl`);
   }
@@ -115,6 +225,8 @@ export class SwarmStore {
     maxRounds = 4,
     maxConcurrentCodex = 2,
     mirrorManualToWorkspace = true,
+    strictGate = false,
+    requireDryRunBeforeMerge = true,
     coordinatorName = 'neon-coordinator',
     coordinatorModel = 'Gemini Neon (XHigh)',
     coordinatorRole = 'Lead Coordinator & Synthesizer',
@@ -132,11 +244,18 @@ export class SwarmStore {
       goal: goal || '',
       workspace: workspace ? path.resolve(workspace) : process.cwd(),
       status: 'active',
+      stateVersion: 1,
       maxRounds: Math.max(1, Math.min(20, Number(maxRounds) || 4)),
       maxConcurrentCodex: Math.max(1, Math.min(4, Number(maxConcurrentCodex) || 2)),
       mirrorManualToWorkspace: Boolean(mirrorManualToWorkspace),
+      governance: {
+        requireDryRunBeforeMerge: Boolean(requireDryRunBeforeMerge),
+        strictGate: Boolean(strictGate),
+      },
       round: 1,
       nextMessageId: 1,
+      lastHumanMessageId: 0,
+      acknowledgedHumanMessageId: 0,
       createdAt: now,
       updatedAt: now,
       coordinatorName: safeCoordName,
@@ -177,6 +296,7 @@ export class SwarmStore {
         author: safeCoordName,
         authorType: 'gemini',
         kind: 'goal',
+        pinned: true,
         summary: `Swarm goal: ${swarm.title}`,
         content: swarm.goal,
       });
@@ -185,16 +305,11 @@ export class SwarmStore {
   }
 
   getSwarm(swarmId) {
-    const file = this.swarmFile(swarmId);
-    if (!fs.existsSync(file)) return null;
-    try {
-      return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-      return null;
-    }
+    return readJsonRetry(this.swarmFile(swarmId));
   }
 
   saveSwarm(swarm) {
+    swarm.stateVersion = (Number(swarm.stateVersion) || 0) + 1;
     swarm.updatedAt = new Date().toISOString();
     atomicWriteJson(this.swarmFile(swarm.id), swarm);
     return swarm;
@@ -239,12 +354,52 @@ export class SwarmStore {
 
   postBoardMessage(
     swarmId,
-    { author, authorType = 'system', to = null, kind = 'update', summary = '', content = '', artifacts = [], round = null },
+    {
+      author,
+      authorType = 'system',
+      to = null,
+      kind = 'update',
+      summary = '',
+      content = '',
+      artifacts = [],
+      round = null,
+      pinned = false,
+    },
   ) {
     const swarm = this.getSwarm(swarmId);
     if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
     const id = swarm.nextMessageId || 1;
     swarm.nextMessageId = id + 1;
+    const textContent = String(content || '');
+    const isPinned = Boolean(pinned || kind === 'goal' || kind === 'contract' || kind === 'decision');
+
+    let fullPath = null;
+    const shouldArchiveMd =
+      textContent.length >= 600 ||
+      kind === 'contract' ||
+      kind === 'review' ||
+      kind === 'verdict' ||
+      kind === 'decision';
+    if (shouldArchiveMd) {
+      const safeAuthor = sanitizeName(author || 'agent');
+      const fname = `msg_${String(id).padStart(4, '0')}_${safeAuthor}.md`;
+      fullPath = path.join(this.boardMdDir(swarmId), fname);
+      const mdDoc = [
+        `# Board #${id} — ${author} (${authorType}/${kind})`,
+        '',
+        `- **Swarm**: ${swarm.title} (\`${swarm.id}\`)`,
+        `- **Round**: ${round ?? swarm.round ?? 1}`,
+        `- **Timestamp**: ${new Date().toISOString()}`,
+        ...(to ? [`- **To**: @${to}`] : []),
+        '',
+        '---',
+        '',
+        textContent,
+        '',
+      ].join('\n');
+      fs.writeFileSync(fullPath, mdDoc, 'utf8');
+    }
+
     const msg = {
       id,
       ts: new Date().toISOString(),
@@ -253,11 +408,18 @@ export class SwarmStore {
       authorType,
       to,
       kind,
-      summary: summary || String(content).replace(/\s+/g, ' ').slice(0, 140),
-      content: String(content || ''),
+      pinned: isPinned,
+      summary: summary || textContent.replace(/\s+/g, ' ').slice(0, 140),
+      content: textContent,
+      fullPath,
       artifacts: Array.isArray(artifacts) ? artifacts : [],
     };
     appendJsonLine(this.boardFile(swarmId), msg);
+
+    if (authorType === 'human' || kind === 'human') {
+      swarm.lastHumanMessageId = Math.max(Number(swarm.lastHumanMessageId) || 0, id);
+    }
+
     this.saveSwarm(swarm);
     return msg;
   }
@@ -270,6 +432,28 @@ export class SwarmStore {
       msgs = msgs.slice(-limit);
     }
     return msgs;
+  }
+
+  getUnreadHumanNotes(swarmId) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) return [];
+    const ack = Number(swarm.acknowledgedHumanMessageId) || 0;
+    const last = Number(swarm.lastHumanMessageId) || 0;
+    if (last <= ack) return [];
+    return this.readBoard(swarmId, { sinceId: ack, limit: 50 }).filter(
+      (m) => m.authorType === 'human' || m.kind === 'human',
+    );
+  }
+
+  acknowledgeHumanNotes(swarmId, upToId = null) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) return 0;
+    const target = upToId !== null ? Number(upToId) : Number(swarm.lastHumanMessageId) || 0;
+    if (target > (Number(swarm.acknowledgedHumanMessageId) || 0)) {
+      swarm.acknowledgedHumanMessageId = target;
+      this.saveSwarm(swarm);
+    }
+    return swarm.acknowledgedHumanMessageId;
   }
 
   appendWorkerEvent(swarmId, workerName, event) {
@@ -315,6 +499,19 @@ export class SwarmStore {
     };
     this.saveSwarm(swarm);
     return swarm.jobs[jobId];
+  }
+
+  setGovernance(swarmId, patch) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
+    swarm.governance = {
+      requireDryRunBeforeMerge: true,
+      strictGate: false,
+      ...(swarm.governance || {}),
+      ...patch,
+    };
+    this.saveSwarm(swarm);
+    return swarm.governance;
   }
 
   exportManualBrief(swarmId, workerName, { role, brief, boardContext = '' }) {

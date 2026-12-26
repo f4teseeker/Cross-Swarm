@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Zero-token background watcher for Antigravity run_command.
- * Watches swarm.json until specified Codex worker(s) finish, then prints compact JSON and exits.
+ * Event-driven zero-token background watcher for Antigravity run_command.
+ * Uses fs.watch on the swarm directory (with a 5s fallback heartbeat) so completion
+ * wakes Antigravity within ~50ms without hammering Windows file handles.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,9 @@ function parseArgs(argv) {
     else if (a === '--workers') out.workers = (argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (a.startsWith('--workers=')) out.workers = a.slice('--workers='.length).split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--mode') out.mode = argv[++i] || 'all';
+    else if (a.startsWith('--mode=')) out.mode = a.slice('--mode='.length);
     else if (a === '--timeout') out.timeoutSec = Number(argv[++i] || 900);
+    else if (a.startsWith('--timeout=')) out.timeoutSec = Number(a.slice('--timeout='.length) || 900);
   }
   return out;
 }
@@ -28,8 +31,26 @@ if (!opts.dataDir || !opts.swarm) {
   process.exit(2);
 }
 
-const swarmFile = path.join(opts.dataDir, 'swarms', opts.swarm, 'swarm.json');
+const swarmDir = path.join(opts.dataDir, 'swarms', opts.swarm);
+const swarmFile = path.join(swarmDir, 'swarm.json');
 const deadline = Date.now() + Math.max(5, opts.timeoutSec) * 1000;
+
+let watcher = null;
+let heartbeat = null;
+let debounceTimer = null;
+let exited = false;
+
+function cleanup() {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  if (heartbeat) clearInterval(heartbeat);
+  if (watcher) {
+    try {
+      watcher.close();
+    } catch {
+      // ignore
+    }
+  }
+}
 
 function readSwarm() {
   try {
@@ -51,7 +72,11 @@ function summarize(swarm, timedOut) {
       liveSummary: w.liveSummary || '',
       lastError: w.lastError || null,
     }));
-  return { swarmId: opts.swarm, timedOut, workers };
+  const unreadHuman = Math.max(
+    0,
+    (Number(swarm?.lastHumanMessageId) || 0) - (Number(swarm?.acknowledgedHumanMessageId) || 0),
+  );
+  return { swarmId: opts.swarm, timedOut, unreadHumanNotes: unreadHuman, workers };
 }
 
 function checkDone(swarm) {
@@ -64,17 +89,44 @@ function checkDone(swarm) {
   return opts.mode === 'any' ? running.length < targets.length : running.length === 0;
 }
 
-function tick() {
+function evaluate() {
+  if (exited) return;
   const swarm = readSwarm();
   if (checkDone(swarm)) {
+    exited = true;
+    cleanup();
     console.log(JSON.stringify(summarize(swarm, false), null, 2));
     process.exit(0);
   }
   if (Date.now() >= deadline) {
+    exited = true;
+    cleanup();
     console.log(JSON.stringify(summarize(swarm, true), null, 2));
     process.exit(0);
   }
 }
 
-tick();
-setInterval(tick, 1500);
+function scheduleEval() {
+  if (exited) return;
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(evaluate, 60);
+}
+
+evaluate();
+
+try {
+  if (fs.existsSync(swarmDir)) {
+    watcher = fs.watch(swarmDir, { persistent: true }, (_ev, filename) => {
+      if (!filename || String(filename).includes('swarm.json')) {
+        scheduleEval();
+      }
+    });
+    watcher.on('error', () => {
+      // fall back silently to heartbeat interval
+    });
+  }
+} catch {
+  // fs.watch unavailable; heartbeat handles it
+}
+
+heartbeat = setInterval(evaluate, 5000);

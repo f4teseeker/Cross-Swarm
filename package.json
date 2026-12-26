@@ -1,9 +1,9 @@
 {
   "name": "cross-swarm",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Cross-agent Multi-Agent Swarm MCP Server & Live Dashboard for Antigravity + Codex CLI + Manual Slots",
+  "description": "Cross-agent Multi-Agent Swarm MCP Server, Lifecycle Hooks & Live Dashboard (Apple HIG x Linear x Vercel) for Antigravity + Codex CLI + Manual Slots",
   "scripts": {
     "build:ui": "node src/build-ui.mjs",
     "test": "node test/test-all.mjs"

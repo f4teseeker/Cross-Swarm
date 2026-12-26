@@ -1,8 +1,8 @@
 {
   "name": "cross-swarm",
   "displayName": "Cross-Swarm",
-  "version": "0.2.0",
-  "description": "Dual-fleet cross-agent swarm orchestrator connecting Gemini (Neon/Hydrogen Coordinator & subagents), local Codex CLI (gpt-6.3-astra), and optional human-in-the-loop manual slots with a shared board, Git worktree isolation, and an Apple HIG live dashboard.",
+  "version": "0.3.0",
+  "description": "Dual-fleet cross-agent swarm orchestrator connecting Gemini (Neon/Hydrogen Coordinator & auto-tracked subagents), local Codex CLI (gpt-6.3-astra), and optional human-in-the-loop manual slots with hard merge gates, file territory locks, lossless pinned contracts, lifecycle hooks, and an Apple HIG x Linear x Vercel live dashboard.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open the Cross-Swarm live dashboard and check active workers",

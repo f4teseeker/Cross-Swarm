@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { pathMatchesOwned } from './store.mjs';
 
 function runGit(cwd, args, { allowFail = false, input = undefined } = {}) {
   try {
@@ -58,7 +60,6 @@ export function createWorkerWorktree({ workspace, worktreesDir, swarmId, workerN
     throw new Error(`Worktree path already exists: ${worktreePath}`);
   }
 
-  // If branch already exists from an earlier attempt, append short timestamp
   let finalBranch = branch;
   const check = runGit(repo.topLevel, ['show-ref', '--verify', `refs/heads/${finalBranch}`], { allowFail: true });
   if (check.ok) {
@@ -80,9 +81,42 @@ export function createWorkerWorktree({ workspace, worktreesDir, swarmId, workerN
   };
 }
 
-export function getWorktreeDiff(worktreePath, baseCommit, { maxChars = 16000 } = {}) {
+export function computeWorktreeFingerprint(worktreePath, baseCommit) {
+  if (!worktreePath || !fs.existsSync(worktreePath)) return null;
+  const status = runGit(worktreePath, ['status', '--porcelain'], { allowFail: true }).stdout || '';
+  const diff = runGit(worktreePath, ['diff', baseCommit || 'HEAD'], { allowFail: true }).stdout || '';
+  const head = runGit(worktreePath, ['rev-parse', 'HEAD'], { allowFail: true }).stdout || '';
+  const h = crypto.createHash('sha256').update(`${head}\n---\n${status}\n---\n${diff}`);
+  const untracked = status
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith('?? '))
+    .map((l) => l.slice(3).trim())
+    .sort();
+  for (const rel of untracked) {
+    const abs = path.join(worktreePath, rel);
+    h.update(`\n--untracked:${rel}\n`);
+    try {
+      const st = fs.statSync(abs);
+      if (st.isFile() && st.size <= 1024 * 1024) {
+        h.update(fs.readFileSync(abs));
+      } else {
+        h.update(`size:${st.size}:mtime:${st.mtimeMs}`);
+      }
+    } catch {
+      h.update('unreadable');
+    }
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
+export function checkTerritoryViolations(changedFiles, ownedPaths) {
+  if (!Array.isArray(ownedPaths) || ownedPaths.length === 0) return [];
+  return (changedFiles || []).filter((f) => !pathMatchesOwned(f, ownedPaths));
+}
+
+export function getWorktreeDiff(worktreePath, baseCommit, { maxChars = 16000, ownedPaths = null } = {}) {
   if (!worktreePath || !fs.existsSync(worktreePath)) {
-    return { exists: false, summary: 'Worktree directory not found.', files: [], diff: '' };
+    return { exists: false, summary: 'Worktree directory not found.', files: [], diff: '', territoryViolations: [] };
   }
 
   const statusRes = runGit(worktreePath, ['status', '--porcelain'], { allowFail: true });
@@ -94,10 +128,16 @@ export function getWorktreeDiff(worktreePath, baseCommit, { maxChars = 16000 } =
   const ref = baseCommit || 'HEAD';
   const statRes = runGit(worktreePath, ['diff', '--stat', ref], { allowFail: true });
   const diffRes = runGit(worktreePath, ['diff', ref], { allowFail: true });
+  const trackedNamesRes = runGit(worktreePath, ['diff', '--name-only', ref], { allowFail: true });
+  const changedFiles = Array.from(
+    new Set([
+      ...(trackedNamesRes.stdout || '').split(/\r?\n/).filter(Boolean),
+      ...untracked,
+    ]),
+  );
 
   let combinedDiff = diffRes.stdout || '';
 
-  // Append previews of untracked text files so reviewers see newly added files too
   for (const rel of untracked.slice(0, 20)) {
     const abs = path.join(worktreePath, rel);
     try {
@@ -121,10 +161,14 @@ export function getWorktreeDiff(worktreePath, baseCommit, { maxChars = 16000 } =
     }
   }
 
+  const territoryViolations = checkTerritoryViolations(changedFiles, ownedPaths);
   const truncated = combinedDiff.length > maxChars;
   return {
     exists: true,
-    changedCount: statusLines.length,
+    changedCount: statusLines.length || changedFiles.length,
+    changedFiles,
+    territoryViolations,
+    fingerprint: computeWorktreeFingerprint(worktreePath, baseCommit),
     statusLines,
     untracked,
     stat: (statRes.stdout || '').trim(),
@@ -140,6 +184,7 @@ export function mergeWorkerWorktree({
   branch,
   baseCommit,
   workerName,
+  ownedPaths = null,
   strategy = 'patch',
   dryRun = false,
   cleanup = false,
@@ -155,30 +200,68 @@ export function mergeWorkerWorktree({
   const statusLines = (runGit(worktreePath, ['status', '--porcelain']).stdout || '').split(/\r?\n/).filter(Boolean);
   const commitCountRes = runGit(worktreePath, ['rev-list', '--count', `${baseCommit}..HEAD`], { allowFail: true });
   const extraCommits = Number(commitCountRes.stdout.trim() || 0);
+  const fingerprint = computeWorktreeFingerprint(worktreePath, baseCommit);
 
   if (statusLines.length === 0 && extraCommits === 0) {
     return {
       ok: true,
       dryRun,
       strategy,
+      fingerprint,
       message: 'No changes detected in worktree.',
       changedFiles: [],
     };
   }
 
   if (strategy === 'patch') {
-    // Stage untracked files with intent-to-add in the isolated worktree so `git diff baseCommit` includes everything cleanly
     const untracked = statusLines.filter((l) => l.startsWith('?? ')).map((l) => l.slice(3).trim());
-    if (untracked.length > 0) {
-      runGit(worktreePath, ['add', '-N', '--', ...untracked]);
+    const trackedNames = (runGit(worktreePath, ['diff', '--name-only', baseCommit], { allowFail: true }).stdout || '')
+      .split(/\r?\n/)
+      .filter(Boolean);
+    const preChangedFiles = Array.from(new Set([...trackedNames, ...untracked]));
+    const preViolations = checkTerritoryViolations(preChangedFiles, ownedPaths);
+    if (preViolations.length > 0) {
+      return {
+        ok: false,
+        dryRun,
+        strategy,
+        fingerprint,
+        changedFiles: preChangedFiles,
+        territoryViolations: preViolations,
+        error: `Territory lock violation: "${workerName}" modified files outside ownedPaths (${ownedPaths.join(', ')}): ${preViolations.join(', ')}`,
+      };
     }
-    const patchRes = runGit(worktreePath, ['diff', '--binary', baseCommit]);
-    const patch = patchRes.stdout || '';
-    const filesRes = runGit(worktreePath, ['diff', '--name-only', baseCommit]);
-    const changedFiles = (filesRes.stdout || '').split(/\r?\n/).filter(Boolean);
+
+    let patch = '';
+    let changedFiles = preChangedFiles;
+    try {
+      if (untracked.length > 0) {
+        runGit(worktreePath, ['add', '-N', '--', ...untracked]);
+      }
+      patch = runGit(worktreePath, ['diff', '--binary', baseCommit]).stdout || '';
+      const filesRes = runGit(worktreePath, ['diff', '--name-only', baseCommit]);
+      changedFiles = (filesRes.stdout || '').split(/\r?\n/).filter(Boolean);
+    } finally {
+      if (untracked.length > 0) {
+        runGit(worktreePath, ['reset', '--', ...untracked], { allowFail: true });
+      }
+    }
+
+    const violations = checkTerritoryViolations(changedFiles, ownedPaths);
+    if (violations.length > 0) {
+      return {
+        ok: false,
+        dryRun,
+        strategy,
+        fingerprint,
+        changedFiles,
+        territoryViolations: violations,
+        error: `Territory lock violation: "${workerName}" modified files outside ownedPaths (${ownedPaths.join(', ')}): ${violations.join(', ')}`,
+      };
+    }
 
     if (!patch.trim()) {
-      return { ok: true, dryRun, strategy, message: 'Patch is empty.', changedFiles: [] };
+      return { ok: true, dryRun, strategy, fingerprint, message: 'Patch is empty.', changedFiles: [] };
     }
 
     const check = runGit(repo.topLevel, ['apply', '--check', '--3way', '-'], { allowFail: true, input: patch });
@@ -187,6 +270,7 @@ export function mergeWorkerWorktree({
         ok: false,
         dryRun,
         strategy,
+        fingerprint,
         changedFiles,
         error: `Patch conflict check failed: ${check.stderr.trim() || check.stdout.trim()}`,
       };
@@ -197,6 +281,7 @@ export function mergeWorkerWorktree({
         ok: true,
         dryRun: true,
         strategy,
+        fingerprint,
         changedFiles,
         message: `Dry-run passed: ${changedFiles.length} file(s) can be applied cleanly to ${repo.topLevel}.`,
       };
@@ -210,6 +295,7 @@ export function mergeWorkerWorktree({
       ok: true,
       dryRun: false,
       strategy,
+      fingerprint,
       changedFiles,
       cleanedUp: Boolean(cleanup),
       message: `Applied ${changedFiles.length} file(s) from worktree "${workerName}" into ${repo.topLevel}.`,
@@ -217,14 +303,33 @@ export function mergeWorkerWorktree({
   }
 
   if (strategy === 'merge') {
+    const untracked = statusLines.filter((l) => l.startsWith('?? ')).map((l) => l.slice(3).trim());
+    const trackedNames = (runGit(worktreePath, ['diff', '--name-only', baseCommit], { allowFail: true }).stdout || '')
+      .split(/\r?\n/)
+      .filter(Boolean);
+    const changedFiles = Array.from(new Set([...trackedNames, ...untracked]));
+    const violations = checkTerritoryViolations(changedFiles, ownedPaths);
+    if (violations.length > 0) {
+      return {
+        ok: false,
+        dryRun,
+        strategy,
+        fingerprint,
+        changedFiles,
+        territoryViolations: violations,
+        error: `Territory lock violation: "${workerName}" modified files outside ownedPaths (${ownedPaths.join(', ')}): ${violations.join(', ')}`,
+      };
+    }
+
     if (statusLines.length > 0) {
       if (dryRun) {
         return {
           ok: true,
           dryRun: true,
           strategy,
+          fingerprint,
           message: `Worktree has ${statusLines.length} uncommitted change(s) that would be committed onto ${branch} before merging into ${repo.branch}.`,
-          changedFiles: statusLines.map((l) => l.slice(3).trim()),
+          changedFiles,
         };
       }
       runGit(worktreePath, ['add', '-A']);
@@ -237,6 +342,8 @@ export function mergeWorkerWorktree({
         ok: mt.ok,
         dryRun: true,
         strategy,
+        fingerprint,
+        changedFiles,
         message: mt.ok
           ? `Dry-run merge of ${branch} into ${repo.branch} succeeded cleanly.`
           : `Merge conflicts detected: ${mt.stderr || mt.stdout}`,
@@ -251,6 +358,7 @@ export function mergeWorkerWorktree({
         ok: false,
         dryRun: false,
         strategy,
+        fingerprint,
         error: `git merge failed: ${m.stderr || m.stdout}`,
       };
     }
@@ -261,6 +369,8 @@ export function mergeWorkerWorktree({
       ok: true,
       dryRun: false,
       strategy,
+      fingerprint,
+      changedFiles,
       cleanedUp: Boolean(cleanup),
       message: `Merged branch ${branch} into ${repo.branch}.`,
     };

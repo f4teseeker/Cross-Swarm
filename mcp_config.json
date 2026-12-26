@@ -28,6 +28,9 @@
         "worker_wait": {
           "eager": true
         },
+        "gate_review": {
+          "eager": true
+        },
         "board_post": {
           "eager": true
         },
