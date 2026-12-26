@@ -1,0 +1,12 @@
+{
+  "name": "cross-swarm",
+  "displayName": "Cross-Swarm",
+  "version": "0.2.0",
+  "description": "Dual-fleet cross-agent swarm orchestrator connecting Gemini (Neon/Hydrogen Coordinator & subagents), local Codex CLI (gpt-6.3-astra), and optional human-in-the-loop manual slots with a shared board, Git worktree isolation, and an Apple HIG live dashboard.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Cross-Swarm live dashboard and check active workers",
+    "Start a Gemini + GPT-6.3-Astra cross-review swarm on this workspace",
+    "Spawn a worktree-isolated Astra coder and a read-only Astra auditor in parallel"
+  ]
+}

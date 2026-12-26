@@ -1,0 +1,11 @@
+# Dependencies (install per machine via `npm ci --omit=dev`; never sync across OSes)
+node_modules/
+
+# Keep prebuilt UI bundle (dist/board.html) tracked so other devices work immediately after `git pull`!
+
+# Runtime / OS / temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.cross-swarm/

@@ -1,0 +1,40 @@
+{
+  "mcpServers": {
+    "board": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/server.mjs",
+        "--data-dir=${PLUGIN_DATA}"
+      ],
+      "tools": {
+        "open_board": {
+          "eager": true
+        },
+        "swarm_create": {
+          "eager": true
+        },
+        "swarm_status": {
+          "eager": true
+        },
+        "worker_spawn": {
+          "eager": true
+        },
+        "worker_update": {
+          "eager": true
+        },
+        "worker_send": {
+          "eager": true
+        },
+        "worker_wait": {
+          "eager": true
+        },
+        "board_post": {
+          "eager": true
+        },
+        "board_read": {
+          "eager": true
+        }
+      }
+    }
+  }
+}

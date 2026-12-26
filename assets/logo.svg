@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1C1C1E"/>
+      <stop offset="100%" stop-color="#0B0B0D"/>
+    </linearGradient>
+    <linearGradient id="bridgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A84FF"/>
+      <stop offset="50%" stop-color="#5E5CE6"/>
+      <stop offset="100%" stop-color="#30D158"/>
+    </linearGradient>
+    <radialGradient id="neonGlow" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#64D2FF"/>
+      <stop offset="55%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#5E5CE6"/>
+    </radialGradient>
+    <radialGradient id="astraGlow" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#63E6BE"/>
+      <stop offset="60%" stop-color="#30D158"/>
+      <stop offset="100%" stop-color="#1E8E3E"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bgGrad)" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+  <path d="M 38 48 C 52 28, 76 28, 90 48" fill="none" stroke="url(#bridgeGrad)" stroke-width="3.5" stroke-linecap="round" opacity="0.9"/>
+  <path d="M 38 80 C 52 100, 76 100, 90 80" fill="none" stroke="url(#bridgeGrad)" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+  <line x1="42" y1="64" x2="86" y2="64" stroke="url(#bridgeGrad)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 6" opacity="0.8"/>
+  <circle cx="38" cy="64" r="14" fill="url(#neonGlow)"/>
+  <circle cx="90" cy="64" r="14" fill="url(#astraGlow)"/>
+  <circle cx="64" cy="36" r="5" fill="#7D7AFF" opacity="0.9"/>
+  <circle cx="64" cy="92" r="5" fill="#30D158" opacity="0.9"/>
+</svg>
