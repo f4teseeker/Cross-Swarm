@@ -374,7 +374,12 @@ function computeFleetSummary(swarm, workers, board) {
 }
 
 async function buildDashboardSnapshot(swarmId = null, workspace = null, { sinceVersion = null } = {}) {
-  const resolvedId = store.resolveSwarmId(swarmId, workspace);
+  let resolvedId = null;
+  if (swarmId && store.getSwarm(swarmId)) {
+    resolvedId = swarmId;
+  } else {
+    resolvedId = store.resolveSwarmId(null, workspace);
+  }
   const rawSwarm = resolvedId ? store.getSwarm(resolvedId) : null;
 
   // Fast-path: if client already has latest stateVersion and no workers are actively streaming
@@ -391,20 +396,27 @@ async function buildDashboardSnapshot(swarmId = null, workspace = null, { sinceV
     };
   }
 
-  const swarms = store.listSwarms(20).map((s) => {
+  const swarms = store.listSwarms(40).map((s) => {
     const ws = Object.values(s.workers || {});
     const gemCount = ws.filter((w) => w.provider === 'gemini').length;
     const codexCount = ws.filter((w) => w.provider === 'codex').length;
+    const runningCount = ws.filter((w) => w.status === 'running').length;
+    const codexRunningCount = ws.filter((w) => w.provider === 'codex' && w.status === 'running').length;
+    const worktreeCount = ws.filter((w) => w.worktree?.worktreePath && !w.worktree?.cleanedUp).length;
     return {
       id: s.id,
       title: s.title,
       workspace: s.workspace,
       status: s.status,
-      round: s.round,
+      round: s.round || 1,
+      maxRounds: s.maxRounds || 4,
       updatedAt: s.updatedAt,
       workerCount: ws.length,
       geminiCount: gemCount,
       codexCount,
+      runningCount,
+      codexRunningCount,
+      worktreeCount,
     };
   });
 
@@ -522,7 +534,7 @@ function errText(msg) {
 }
 
 const server = new McpServer(
-  { name: 'cross-swarm', version: '0.3.0' },
+  { name: 'cross-swarm', version: '0.3.1' },
   { capabilities: { tools: {}, resources: {} } },
 );
 
@@ -1923,6 +1935,65 @@ server.registerTool(
     try {
       const res = store.submitManualReply(swarmId, sanitizeName(workerName), { content });
       return okText('ok', { messageId: res.msg.id, usedPath: res.usedPath });
+    } catch (e) {
+      return errText(e.message);
+    }
+  },
+);
+
+server.registerTool(
+  'app_delete_swarm',
+  {
+    title: 'Dashboard Delete Swarm Session',
+    description:
+      'Permanently delete a completed or unneeded swarm session from Cross-Swarm plugin storage (stops running Codex jobs and prunes temporary worktrees cleanly without touching project workspace files).',
+    inputSchema: {
+      swarmId: z.string(),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ swarmId }) => {
+    try {
+      const id = String(swarmId || '').trim();
+      if (!id || id.includes('..') || id.includes('/') || id.includes('\\') || !/^[a-z0-9._-]+$/i.test(id)) {
+        return errText(`Invalid swarmId: ${swarmId}`);
+      }
+      const swarm = store.getSwarm(id);
+      if (!swarm) {
+        return errText(`Swarm not found: ${id}`);
+      }
+
+      // Stop any running Codex processes belonging to this swarm first
+      for (const w of Object.values(swarm.workers || {})) {
+        if (w.provider === 'codex' && w.status === 'running') {
+          try {
+            runner.stopWorker(id, w.name);
+          } catch {
+            // non-fatal during cleanup
+          }
+        }
+        if (w.worktree?.worktreePath && !w.worktree?.cleanedUp) {
+          try {
+            removeWorkerWorktree({
+              workspace: swarm.workspace,
+              worktreePath: w.worktree.worktreePath,
+              branch: w.worktree.branch,
+              deleteBranch: true,
+            });
+          } catch {
+            // non-fatal if target workspace moved or deleted
+          }
+        }
+      }
+
+      store.deleteSwarm(id);
+      const remaining = store.listSwarms(40);
+      return okText('ok', {
+        deletedId: id,
+        title: swarm.title,
+        nextSwarmId: remaining[0]?.id || null,
+        remainingCount: remaining.length,
+      });
     } catch (e) {
       return errText(e.message);
     }

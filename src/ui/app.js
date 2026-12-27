@@ -5,7 +5,7 @@ import {
 } from '@modelcontextprotocol/ext-apps';
 import { z } from 'zod';
 
-const app = new App({ name: 'Cross-Swarm', version: '0.3.0' }, {});
+const app = new App({ name: 'Cross-Swarm', version: '0.3.1' }, {});
 
 // Crisp Linear/Geist-inspired 14px stroke SVG icons
 const ICONS = {
@@ -22,6 +22,9 @@ const ICONS = {
   alert: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 14 13H2L8 2.2ZM8 6.2v3M8 11.2h.01"/></svg>`,
   rows: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>`,
   grid: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="4.8" height="4.8" rx="1"/><rect x="9" y="2.2" width="4.8" height="4.8" rx="1"/><rect x="2.2" y="9" width="4.8" height="4.8" rx="1"/><rect x="9" y="9" width="4.8" height="4.8" rx="1"/></svg>`,
+  chevronDown: `<svg class="ico-sm swarm-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4.2 6.2 3.8 3.8 3.8-3.8"/></svg>`,
+  trash: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6 4.4V3.1c0-.5.4-.9.9-.9h2.2c.5 0 .9.4.9.9v1.3M4.4 4.4l.6 8.3c.1.7.6 1.2 1.3 1.2h3.4c.7 0 1.2-.5 1.3-1.2l.6-8.3M6.8 7.2v4.2M9.2 7.2v4.2"/></svg>`,
+  search: `<svg class="ico-sm swarm-search-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7.2" cy="7.2" r="4.5"/><path d="m10.7 10.7 2.8 2.8"/></svg>`,
 };
 
 // Complete Bilingual Dictionary (English & Simplified Chinese)
@@ -30,6 +33,22 @@ const I18N = {
     langSwitched: 'Interface language set to English',
     langSwitchTitle: 'Switch interface language',
     selectSwarm: 'Select Swarm',
+    sessionsHeader: 'Swarm Sessions ({n})',
+    searchSessionsPlaceholder: 'Filter sessions by title, workspace, or ID…',
+    noMatchingSessions: 'No matching sessions.',
+    deleteSessionTip: 'Remove from session list',
+    confirmDeleteBtn: 'Delete',
+    forceDeleteBtn: 'Stop & Delete',
+    cancelBtn: 'Cancel',
+    deletingLabel: 'Deleting…',
+    deletedSessionToast: 'Removed session: {title}',
+    deleteFailed: 'Delete failed: {err}',
+    deleteSafeHint: 'Deletes plugin record & temp worktrees only · project files stay untouched',
+    relJustNow: 'just now',
+    relMinsAgo: '{n}m ago',
+    relHoursAgo: '{n}h ago',
+    relDaysAgo: '{n}d ago',
+    sessionMetaFleets: '{g} Neon · {c} Astra',
     syncNow: 'Sync now',
     sync: 'Sync',
     synced: 'Synced',
@@ -229,6 +248,22 @@ const I18N = {
     langSwitched: '界面语言已切换为简体中文',
     langSwitchTitle: '切换界面语言',
     selectSwarm: '选择任务集群',
+    sessionsHeader: '任务会话 ({n})',
+    searchSessionsPlaceholder: '按名称、项目目录或 ID 筛选会话…',
+    noMatchingSessions: '没有匹配的会话记录。',
+    deleteSessionTip: '从列表中删除该会话',
+    confirmDeleteBtn: '确认删除',
+    forceDeleteBtn: '停止并删除',
+    cancelBtn: '取消',
+    deletingLabel: '删除中…',
+    deletedSessionToast: '已移除会话：{title}',
+    deleteFailed: '删除失败：{err}',
+    deleteSafeHint: '删除仅移除插件记录与临时工作树，不影响本地项目文件',
+    relJustNow: '刚刚',
+    relMinsAgo: '{n}分钟前',
+    relHoursAgo: '{n}小时前',
+    relDaysAgo: '{n}天前',
+    sessionMetaFleets: '{g} Neon · {c} Astra',
     syncNow: '立即同步',
     sync: '同步',
     synced: '已同步',
@@ -440,6 +475,10 @@ const state = {
   stateVersion: null,
   swarms: [],
   selectedSwarmId: null,
+  swarmMenuOpen: false,
+  swarmSearch: '',
+  confirmDeleteSwarmId: null,
+  deletingSwarmId: null,
   swarm: null,
   fleetSummary: null,
   geminiHealth: null,
@@ -533,6 +572,23 @@ function fmtTime(iso) {
   } catch {
     return '';
   }
+}
+
+function fmtRelativeTime(iso) {
+  if (!iso) return '';
+  const ms = Date.now() - Date.parse(iso);
+  if (!Number.isFinite(ms) || ms < 60_000) return t('relJustNow');
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 60) return t('relMinsAgo', { n: mins });
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return t('relHoursAgo', { n: hrs });
+  return t('relDaysAgo', { n: Math.floor(hrs / 24) });
+}
+
+function baseName(p) {
+  if (!p) return '';
+  const parts = String(p).replace(/\\/g, '/').split('/').filter(Boolean);
+  return parts[parts.length - 1] || String(p);
 }
 
 function fmtNum(n) {
@@ -674,6 +730,7 @@ function renderMarkdownSafe(raw) {
 }
 
 function isUserTyping() {
+  if (state.swarmMenuOpen) return true;
   const el = document.activeElement;
   return Boolean(el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.tagName === 'SELECT'));
 }
@@ -752,6 +809,219 @@ async function refreshState(manual = false) {
   } finally {
     state.inFlight = false;
   }
+}
+
+async function deleteSwarmSession(swarmId) {
+  if (!swarmId || state.deletingSwarmId) return;
+  const target = state.swarms.find((s) => s.id === swarmId);
+  state.deletingSwarmId = swarmId;
+  renderSwarmListOnly();
+  try {
+    const res = await app.callServerTool({
+      name: 'app_delete_swarm',
+      arguments: { swarmId },
+    });
+    const sc = res?.structuredContent;
+    if (sc?.error) {
+      showToast(t('deleteFailed', { err: sc.error }));
+      return;
+    }
+    state.confirmDeleteSwarmId = null;
+    state.deletingSwarmId = null;
+    state.swarms = state.swarms.filter((s) => s.id !== swarmId);
+    if (state.selectedSwarmId === swarmId) {
+      state.selectedSwarmId = sc?.nextSwarmId || state.swarms[0]?.id || null;
+      state.diffData = null;
+      state.selectedDiffWorker = null;
+    }
+    if (state.swarms.length === 0) {
+      state.swarmMenuOpen = false;
+      state.swarmSearch = '';
+    }
+    state.stateVersion = null;
+    showToast(t('deletedSessionToast', { title: sc?.title || target?.title || swarmId }));
+    await refreshState(true);
+  } catch (err) {
+    showToast(t('deleteFailed', { err: err?.message || err }));
+  } finally {
+    state.deletingSwarmId = null;
+  }
+}
+
+function closeSwarmMenu() {
+  if (!state.swarmMenuOpen) return;
+  state.swarmMenuOpen = false;
+  state.confirmDeleteSwarmId = null;
+  state.swarmSearch = '';
+  if (state.pendingSnap) {
+    state.pendingSnap = false;
+  }
+  renderPreservingScroll();
+}
+
+function getFilteredSwarms() {
+  const q = state.swarmSearch.trim().toLowerCase();
+  if (!q) return state.swarms;
+  return state.swarms.filter((s) => {
+    const hay = `${s.title || ''} ${s.id || ''} ${s.workspace || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderSwarmOptionRows() {
+  const items = getFilteredSwarms();
+  if (!items.length) {
+    return `<div style="padding:18px 10px;text-align:center;font-size:11.8px;color:var(--text-3);">${esc(t('noMatchingSessions'))}</div>`;
+  }
+  return items
+    .map((s) => {
+      const isSelected = s.id === state.selectedSwarmId;
+      const isConfirm = state.confirmDeleteSwarmId === s.id;
+      const isDeleting = state.deletingSwarmId === s.id;
+      const isLive = (s.runningCount || 0) > 0;
+      const dotColor = isLive ? 'var(--green)' : isSelected ? 'var(--blue)' : 'var(--text-3)';
+
+      return `
+        <div class="swarm-opt ${isSelected ? 'active' : ''} ${isConfirm ? 'confirming' : ''}">
+          <button type="button" class="swarm-opt-main" data-swarm-pick="${esc(s.id)}">
+            <div class="swarm-opt-row1">
+              <span class="status-dot ${isLive ? 'live' : ''}" style="color:${dotColor};background:${dotColor};"></span>
+              <span class="swarm-opt-name" title="${esc(s.title)}">${esc(s.title)}</span>
+              ${isSelected ? `<span style="color:var(--blue);display:inline-flex;">${ICONS.check}</span>` : ''}
+              <span class="swarm-opt-id">#${esc(s.id.slice(-6))}</span>
+            </div>
+            <div class="swarm-opt-meta tabular">
+              ${s.workspace ? `<span title="${esc(s.workspace)}">${esc(baseName(s.workspace))}</span><span>·</span>` : ''}
+              <span>${esc(t('sessionMetaFleets', { g: s.geminiCount ?? 0, c: s.codexCount ?? 0 }))}</span>
+              <span>·</span>
+              <span>R${s.round || 1}/${s.maxRounds || 4}</span>
+              ${s.worktreeCount > 0 ? `<span>· ${s.worktreeCount} wt</span>` : ''}
+              ${s.updatedAt ? `<span>· ${esc(fmtRelativeTime(s.updatedAt))}</span>` : ''}
+            </div>
+          </button>
+          <div class="swarm-opt-actions">
+            ${
+              isDeleting
+                ? `<span style="font-size:11px;color:var(--text-3);padding:0 4px;">${esc(t('deletingLabel'))}</span>`
+                : isConfirm
+                  ? `<button type="button" class="sm quiet" data-swarm-cancel-del="${esc(s.id)}">${esc(t('cancelBtn'))}</button>
+                     <button type="button" class="swarm-confirm-btn" data-swarm-confirm-del="${esc(s.id)}">${esc(s.codexRunningCount > 0 ? t('forceDeleteBtn') : t('confirmDeleteBtn'))}</button>`
+                  : `<button type="button" class="swarm-del-btn" data-swarm-ask-del="${esc(s.id)}" title="${esc(t('deleteSessionTip'))}" aria-label="${esc(t('deleteSessionTip'))}">${ICONS.trash}</button>`
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderSwarmListOnly() {
+  const listEl = document.getElementById('swarm-popover-list');
+  if (!listEl) {
+    renderPreservingScroll();
+    return;
+  }
+  listEl.innerHTML = renderSwarmOptionRows();
+  bindSwarmPopoverListEvents();
+}
+
+function renderSwarmPicker() {
+  if (!state.swarms.length) return '';
+  const current = state.swarms.find((s) => s.id === state.selectedSwarmId) || state.swarms[0];
+  const isLive = (current?.runningCount || 0) > 0;
+  const dotColor = isLive ? 'var(--green)' : 'var(--blue)';
+
+  return `
+    <div class="swarm-picker" id="swarm-picker">
+      <button
+        type="button"
+        id="btn-swarm-picker"
+        class="swarm-picker-btn ${state.swarmMenuOpen ? 'open' : ''}"
+        aria-haspopup="listbox"
+        aria-expanded="${state.swarmMenuOpen ? 'true' : 'false'}"
+        aria-label="${esc(t('selectSwarm'))}"
+        title="${esc(current?.title || '')}"
+      >
+        <span class="status-dot ${isLive ? 'live' : ''}" style="color:${dotColor};background:${dotColor};"></span>
+        <span class="swarm-picker-title">${esc(current?.title || t('selectSwarm'))}</span>
+        <span class="swarm-picker-count tabular">${state.swarms.length}</span>
+        ${ICONS.chevronDown}
+      </button>
+      ${
+        state.swarmMenuOpen
+          ? `<div class="swarm-popover" id="swarm-popover" role="dialog" aria-label="${esc(t('selectSwarm'))}">
+              <div class="swarm-popover-head">
+                <span class="swarm-popover-title tabular">${esc(t('sessionsHeader', { n: state.swarms.length }))}</span>
+                <span class="swarm-opt-id">ESC</span>
+              </div>
+              ${
+                state.swarms.length >= 4
+                  ? `<div class="swarm-search-wrap">
+                      ${ICONS.search}
+                      <input
+                        type="text"
+                        id="swarm-search-input"
+                        class="swarm-search-input"
+                        value="${esc(state.swarmSearch)}"
+                        placeholder="${esc(t('searchSessionsPlaceholder'))}"
+                        autocomplete="off"
+                      />
+                    </div>`
+                  : ''
+              }
+              <div class="swarm-popover-list" id="swarm-popover-list" data-scroll-id="swarm-popover-list">
+                ${renderSwarmOptionRows()}
+              </div>
+              <div class="swarm-popover-foot">
+                ${ICONS.shield}
+                <span>${esc(t('deleteSafeHint'))}</span>
+              </div>
+            </div>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+function bindSwarmPopoverListEvents() {
+  document.querySelectorAll('[data-swarm-pick]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-swarm-pick');
+      if (!id) return;
+      state.selectedSwarmId = id;
+      state.swarmMenuOpen = false;
+      state.confirmDeleteSwarmId = null;
+      state.swarmSearch = '';
+      state.stateVersion = null;
+      state.diffData = null;
+      state.selectedDiffWorker = null;
+      refreshState(true);
+    });
+  });
+
+  document.querySelectorAll('[data-swarm-ask-del]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.confirmDeleteSwarmId = btn.getAttribute('data-swarm-ask-del');
+      renderSwarmListOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-swarm-cancel-del]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.confirmDeleteSwarmId = null;
+      renderSwarmListOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-swarm-confirm-del]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteSwarmSession(btn.getAttribute('data-swarm-confirm-del'));
+    });
+  });
 }
 
 async function stopWorker(workerName) {
@@ -1654,15 +1924,7 @@ function render() {
       </div>
 
       <div class="topbar-controls">
-        ${
-          state.swarms.length
-            ? `<select id="swarm-select" aria-label="${esc(t('selectSwarm'))}">
-                ${state.swarms
-                  .map((s) => `<option value="${esc(s.id)}" ${s.id === state.selectedSwarmId ? 'selected' : ''}>${esc(s.title)} · ${esc(s.id.slice(-6))}</option>`)
-                  .join('')}
-              </select>`
-            : ''
-        }
+        ${renderSwarmPicker()}
         <div class="lang-switch" role="group" aria-label="${esc(t('langSwitchTitle'))}" title="${esc(t('langSwitchTitle'))}">
           <button type="button" class="lang-btn ${state.lang === 'zh-CN' ? 'active' : ''}" data-lang="zh-CN">中文</button>
           <button type="button" class="lang-btn ${state.lang === 'en' ? 'active' : ''}" data-lang="en">EN</button>
@@ -1686,12 +1948,30 @@ function bindEvents() {
     refreshState(true);
   });
 
-  document.getElementById('swarm-select')?.addEventListener('change', (e) => {
-    state.selectedSwarmId = e.target.value;
-    state.stateVersion = null;
-    state.diffData = null;
-    refreshState(true);
+  document.getElementById('btn-swarm-picker')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.swarmMenuOpen = !state.swarmMenuOpen;
+    if (!state.swarmMenuOpen) {
+      state.confirmDeleteSwarmId = null;
+      state.swarmSearch = '';
+    }
+    renderPreservingScroll();
+    if (state.swarmMenuOpen) {
+      const searchEl = document.getElementById('swarm-search-input');
+      if (searchEl) searchEl.focus();
+    }
   });
+
+  document.getElementById('swarm-popover')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+  });
+
+  document.getElementById('swarm-search-input')?.addEventListener('input', (e) => {
+    state.swarmSearch = e.target.value;
+    renderSwarmListOnly();
+  });
+
+  bindSwarmPopoverListEvents();
 
   document.getElementById('btn-toggle-strict-gate')?.addEventListener('click', toggleStrictGate);
   document.getElementById('btn-jump-pinned')?.addEventListener('click', () => {
@@ -1875,6 +2155,24 @@ function bindEvents() {
     showToast(t('mergeReqSent'));
   });
 }
+
+document.addEventListener('click', (e) => {
+  if (!state.swarmMenuOpen) return;
+  const picker = document.getElementById('swarm-picker');
+  if (picker && !picker.contains(e.target)) {
+    closeSwarmMenu();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !state.swarmMenuOpen) return;
+  if (state.confirmDeleteSwarmId) {
+    state.confirmDeleteSwarmId = null;
+    renderSwarmListOnly();
+  } else {
+    closeSwarmMenu();
+  }
+});
 
 app.ontoolinput = () => {};
 app.ontoolresult = (result) => {

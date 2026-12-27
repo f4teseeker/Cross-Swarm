@@ -214,6 +214,224 @@
 
     .topbar-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
+    /* Apple HIG × Linear Glass Popover Swarm Switcher */
+    .swarm-picker { position: relative; }
+    .swarm-picker-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 29px;
+      max-width: 268px;
+      padding: 0 9px 0 10px;
+      border-radius: 9px;
+      background: var(--well);
+      border: 1px solid var(--hairline-strong);
+      color: var(--text-1);
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: var(--specular);
+      transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+    }
+    .swarm-picker-btn:hover { background: var(--surface-2); border-color: var(--hairline-strong); }
+    .swarm-picker-btn.open {
+      background: var(--surface-2);
+      border-color: var(--blue-border);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
+    }
+    .swarm-picker-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      letter-spacing: -0.015em;
+    }
+    .swarm-picker-count {
+      font-size: 10.2px;
+      font-weight: 600;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+      color: var(--text-3);
+      flex-shrink: 0;
+    }
+    .swarm-chevron { transition: transform 0.18s var(--ease); color: var(--text-3); }
+    .swarm-picker-btn.open .swarm-chevron { transform: rotate(180deg); color: var(--text-1); }
+
+    .swarm-popover {
+      position: absolute;
+      top: calc(100% + 7px);
+      right: 0;
+      width: 368px;
+      max-width: calc(100vw - 28px);
+      z-index: 80;
+      border-radius: 14px;
+      background: var(--glass-bar);
+      backdrop-filter: blur(30px) saturate(190%);
+      -webkit-backdrop-filter: blur(30px) saturate(190%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--specular), var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: popoverIn 0.15s var(--ease);
+    }
+    @keyframes popoverIn {
+      from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .swarm-popover-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px 7px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .swarm-popover-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-3);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .swarm-search-wrap {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--hairline);
+      position: relative;
+    }
+    .swarm-search-input {
+      width: 100%;
+      padding: 5px 9px 5px 27px !important;
+      font-size: 11.8px !important;
+      border-radius: 8px !important;
+    }
+    .swarm-search-ico {
+      position: absolute;
+      left: 17px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-3);
+      pointer-events: none;
+    }
+    .swarm-popover-list {
+      max-height: 310px;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .swarm-opt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      transition: background 0.13s var(--ease), border-color 0.13s var(--ease);
+    }
+    .swarm-opt:hover { background: var(--surface-2); }
+    .swarm-opt.active {
+      background: var(--blue-tint);
+      border-color: var(--blue-border);
+    }
+    .swarm-opt.confirming {
+      background: var(--red-tint);
+      border-color: var(--red-border);
+    }
+    .swarm-opt-main {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 0;
+      align-items: flex-start;
+      color: inherit;
+    }
+    .swarm-opt-main:hover { background: transparent; border-color: transparent; }
+    .swarm-opt-main:active { transform: none; }
+    .swarm-opt-row1 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+    .swarm-opt-name {
+      font-size: 12.2px;
+      font-weight: 600;
+      color: var(--text-1);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      letter-spacing: -0.015em;
+    }
+    .swarm-opt-id {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-3);
+      flex-shrink: 0;
+    }
+    .swarm-opt-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 10.6px;
+      color: var(--text-3);
+      padding-left: 12px;
+    }
+    .swarm-opt-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .swarm-del-btn {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 7px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-3);
+      opacity: 0.55;
+    }
+    .swarm-opt:hover .swarm-del-btn,
+    .swarm-del-btn:focus-visible { opacity: 1; }
+    .swarm-del-btn:hover:not(:disabled) {
+      background: var(--red-tint);
+      border-color: var(--red-border);
+      color: var(--red);
+      opacity: 1;
+    }
+    .swarm-confirm-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 7px;
+      background: var(--red);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 600;
+    }
+    .swarm-confirm-btn:hover:not(:disabled) { background: var(--red); filter: brightness(1.08); }
+    .swarm-popover-foot {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-top: 1px solid var(--hairline);
+      background: var(--well);
+      font-size: 10.6px;
+      color: var(--text-3);
+    }
+
     /* Compact Language Segmented Switch (EN / 中文) */
     .lang-switch {
       display: inline-flex;
@@ -729,6 +947,8 @@
       .compact-row .hide-sm { display: none; }
       .timeline-row { grid-template-columns: 8px 50px 1fr; }
       .tl-label, .tl-detail { grid-column: 2 / -1; }
+      .swarm-picker-btn { max-width: 195px; }
+      .swarm-popover { right: auto; left: 0; width: min(350px, calc(100vw - 28px)); }
     }
   </style>
 </head>

@@ -81,6 +81,7 @@ try {
     'app_set_governance',
     'app_set_worker_status',
     'app_set_preferences',
+    'app_delete_swarm',
   ]) {
     assert.ok(toolNames.includes(req), `Missing expected tool: ${req}`);
   }
@@ -603,7 +604,30 @@ try {
   assert.ok(legSnap.structuredContent.workerEvents['neon-coordinator'].length >= 1);
   console.log('   OK (Legacy swarm auto-enriched with Gemini Neon Coordinator)');
 
-  console.log('\nALL CROSS-SWARM v0.3.0 E2E TESTS PASSED!');
+  console.log('8. Testing app_delete_swarm (safe deletion, path-traversal guard & fallback)...');
+  const badDel = await client.callTool({
+    name: 'app_delete_swarm',
+    arguments: { swarmId: '../escape' },
+  });
+  assert.equal(badDel.isError, true, 'Path-traversal swarmId must be rejected');
+
+  const delLegacy = await client.callTool({
+    name: 'app_delete_swarm',
+    arguments: { swarmId: legacyId },
+  });
+  assert.ok(!delLegacy.isError, `app_delete_swarm failed: ${JSON.stringify(delLegacy)}`);
+  assert.equal(delLegacy.structuredContent.deletedId, legacyId);
+  assert.ok(!fs.existsSync(legacyDir), 'Deleted swarm directory must be removed from disk');
+  assert.ok(fs.existsSync(path.join(repoDir, 'hello.txt')), 'Project workspace files must remain untouched');
+
+  // Verify requesting deleted swarmId gracefully falls back to remaining swarm
+  const fallbackSnap = await client.callTool({ name: 'app_get_state', arguments: { swarmId: legacyId } });
+  assert.ok(!fallbackSnap.isError);
+  assert.equal(fallbackSnap.structuredContent.swarm.id, swarmId);
+  assert.ok(!fallbackSnap.structuredContent.swarms.some((s) => s.id === legacyId));
+  console.log('   OK (Safe session deletion, path guard & graceful fallback verified)');
+
+  console.log('\nALL CROSS-SWARM v0.3.1 E2E TESTS PASSED!');
 } finally {
   await client.close();
   fs.rmSync(tmpBase, { recursive: true, force: true });

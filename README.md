@@ -1,10 +1,14 @@
-# Cross-Swarm (v0.3.0) — Hard-Gated Dual-Fleet Antigravity × Codex Multi-Agent Swarm Plugin
+# Cross-Swarm (v0.3.1) — Hard-Gated Dual-Fleet Antigravity × Codex Multi-Agent Swarm Plugin
 
 A zero-native-dependency Antigravity plugin for **hard-gated dual-fleet cross-agent collaboration** connecting:
 
 - **Gemini · Neon Swarm** (Antigravity Lead Coordinator + parallel Gemini Neon / Hydrogen / Flash subagents with **automatic lifecycle hook telemetry** and stale-card guard)
 - **GPT · Astra Swarm** (Local Codex CLI `gpt-6.3-astra` via non-blocking `codex exec --json` and multi-turn `codex exec resume <thread_id>`)
 - **Zero-Risk Human-in-the-Loop Manual Slots & Boss Steering** (live Human Steering Notes auto-injected into Gemini's next turn + 1-click Merge Gate Approval)
+
+## What's New in v0.3.1
+
+- **Glass Popover Session Switcher & Safe Session Delete**: Replaced the native topbar `<select>` with a frosted-glass Apple HIG × Linear session popover featuring live running status dots, dual-fleet counts, relative timestamps, quick search, and an **inline 2-step safe Delete** (`app_delete_swarm`) that stops running jobs and prunes temporary worktrees while leaving project workspace files completely untouched.
 
 ## What's New in v0.3.0
 

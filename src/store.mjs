@@ -348,6 +348,37 @@ export class SwarmStore {
     return swarms.slice(0, limit);
   }
 
+  deleteSwarm(swarmId) {
+    const id = String(swarmId || '').trim();
+    if (!id || id.includes('..') || id.includes('/') || id.includes('\\') || !/^[a-z0-9._-]+$/i.test(id)) {
+      throw new Error(`Invalid swarmId: ${swarmId}`);
+    }
+    const swDir = this.swarmDir(id);
+    const wtDir = path.join(this.worktreesDir, id);
+    const existed = fs.existsSync(swDir);
+
+    const removeDirRetry = (target) => {
+      if (!fs.existsSync(target)) return;
+      const delays = [25, 60, 120, 240];
+      let lastErr = null;
+      for (let i = 0; i <= delays.length; i += 1) {
+        try {
+          fs.rmSync(target, { recursive: true, force: true });
+          return;
+        } catch (err) {
+          lastErr = err;
+          if (i >= delays.length) break;
+          sleepSync(delays[i]);
+        }
+      }
+      throw lastErr;
+    };
+
+    removeDirRetry(wtDir);
+    removeDirRetry(swDir);
+    return existed;
+  }
+
   resolveSwarmId(swarmId, workspace = null) {
     if (swarmId) {
       const s = this.getSwarm(swarmId);
