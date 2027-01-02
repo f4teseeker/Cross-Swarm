@@ -506,12 +506,15 @@ function stripNonProse(raw, ext = '', stripMath = true, singleBlockSections = []
       .replace(/\\,/g, ' ');
 
     const clean = parenScanBody
+      .replace(/\\item\b/g, '\n\n')
       .replace(/\\(?:emph|textit|textbf|texttt)\{([^}]*)\}/g, '$1')
       .replace(/\\[a-zA-Z]+\*?(?:\[[^\]]*\])?/g, ' ')
       .replace(/[{}~]/g, ' ')
       .replace(/\\ /g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+      .split(/\r?\n\s*\r?\n+/)
+      .map((para) => para.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
 
     return {
       clean,
@@ -534,8 +537,11 @@ function stripNonProse(raw, ext = '', stripMath = true, singleBlockSections = []
   }
 
   const proseNoHeadersTables = rawBody
-    .replace(/^#{1,6}\s+.*$/gm, ' ')
-    .replace(/^\s*\|.*\|\s*$/gm, ' ')
+    .replace(/<\/?(?:p|div|details|summary|blockquote|li|ul|ol|hr|br)\b[^>]*>/gi, '\n\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^#{1,6}\s+.*$/gm, '\n\n')
+    .replace(/^\s*\|.*\|\s*$/gm, '\n\n')
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, '\n\n')
     .replace(/`[^`]+`/g, ' CODE ')
     .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
@@ -546,8 +552,10 @@ function stripNonProse(raw, ext = '', stripMath = true, singleBlockSections = []
 
   const clean = parenScanBody
     .replace(/[*_>]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .split(/\r?\n\s*\r?\n+/)
+    .map((para) => para.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
 
   return {
     clean,
@@ -619,7 +627,7 @@ function countParentheticalNumberDumps(parenScanBody, extraIgnoreRegexes = []) {
 function splitEnglishSentences(clean) {
   return clean
     .replace(/\b(e\.g|i\.e|vs|et al|Fig|Figs|Tab|Tabs|Eq|Eqs|Sec|Secs|No|Dr|Prof|U\.S|U\.K|Vol|pp|cf|resp|App|Prop|Thm)\./gi, '$1_DOT_')
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/)
+    .split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9"'(])/)
     .map((s) => s.replace(/_DOT_/g, '.').trim())
     .filter((s) => s.split(/\s+/).filter(Boolean).length >= 5);
 }
