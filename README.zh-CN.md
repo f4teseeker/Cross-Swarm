@@ -1,4 +1,4 @@
-# Cross-Swarm (v0.4.0) — Antigravity (`/swarm`) × Codex 双舰队平权协作插件
+# Cross-Swarm (v0.4.1) — Antigravity (`/swarm`) × Codex 双舰队平权协作插件
 
 <p align="center">
   <a href="./README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong>
@@ -81,7 +81,40 @@
 
 ---
 
-### 三、使用小贴士与桥接命令行速查
+### 三、跨学科 DIY 文风规则自定义（`v0.4.1`）
+
+不同学科（金融计量、中文工科硕博论文、医学、法学、人文社科）对句长、括号编号、分号和术语的容忍度差异很大。你无需修改插件源码（`git pull` 升级插件永远不会覆盖个人规则），可通过以下任意一种方式按学科自由定制：
+
+1. **项目级 JSON**：在项目根目录放置 `.cross-swarm/style.json`（或全局默认 `~/.gemini/cross-swarm/style.json`）；
+2. **一份 Markdown 双用**：直接在 `styleGuidePath`（`.md` 写作风格卡）最顶部加入 YAML Frontmatter，同一份文件同时驱动 **0-Token 确定性体检参数** 与 **净化子代理的改写准则**。
+
+所有字段均为可选，支持通过 `"extends": "academic-en"` 或 `"extends": "concise-cn"` 增量继承、只改自己关心的几项：
+
+```json
+{
+  "extends": "concise-cn",
+  "scoringMode": "ratio",
+  "sentenceLength": {
+    "warn": 95,
+    "fail": 130,
+    "maxWarnRatio": 0.12,
+    "maxFailRatio": 0.04,
+    "penaltyCap": 28
+  },
+  "singleBlockSections": ["Introduction", "Conclusion"],
+  "ignoreParenPatterns": ["^\\d+\\.\\d+$", "^GB/T\\s*"],
+  "extraCliches": ["毋庸置疑", "不难发现"],
+  "extraJargon": ["内部实验标签"],
+  "allowTerms": ["Row 3"],
+  "disableRules": ["semicolon_chaining"]
+}
+```
+
+> 省心提示：你甚至不需要手写 JSON——直接对 Antigravity 说一句：“我是 [XX 学科] 的 [中文硕博论文 / 英文期刊论文]，帮我生成一份适合本学科的 `.cross-swarm/style.json`”即可自动配好。
+
+---
+
+### 四、使用小贴士与桥接命令行速查
 
 1. **写代码关文风门，写文章开文风门**：纯代码任务保持 `文风门：关闭`，零额外开销；面向人类阅读的文稿再开 `学术去AI` / `中文精炼` / `自定义`。
 2. **GPT 连续驳回不收敛时直接拍板**：连续阻断达到上限（默认 2 轮）时，看板会自动弹出收敛告警；切到「变更与门禁」确认无实质硬伤后，直接点绿色 **`批准合入`** 放行，次要细节留在「延后备忘录」里即可。
@@ -100,9 +133,9 @@
 
 ## 安装与多设备一键同步
 
-因为 `dist/board.html` 已随仓库跟踪，且 `v0.4.0` 保持**零 C++ 原生依赖、零新增运行依赖**：
+因为 `dist/board.html` 已随仓库跟踪，且 `v0.4.1` 保持**零 C++ 原生依赖、零新增运行依赖**：
 
-### 已有设备升级（`v0.1.x` / `v0.2.x` / `v0.3.x` → `v0.4.0`）
+### 已有设备升级（`v0.1.x` – `v0.4.0` → `v0.4.1`）
 
 ```bash
 cd ~/.gemini/config/plugins/cross-swarm
@@ -130,6 +163,11 @@ npm test
 ---
 
 ## 版本更新日志
+
+### v0.4.1
+- **Markdown 与 TeX 全量公式剥离及学术符号白名单**：在 Markdown 与纯文本模式同步剥离块级/行内 LaTeX 公式（`$$...$$`、`$...$`、`\[...\]`、`\(...\)`、`amsmath` 环境与 Word `<m:oMath>`），修复 TeX 注释剥离对转义百分号 `\%` 的误截断，自动豁免公式编号 `(3.12)`、模型阶数（`AR(1)`、`GARCH(1,1)`）、图表交叉引用 `(Table 2)` / `（图 3-1）` 与作者年份引文，同时精准保留对正文括号统计量/p 值轰炸的检出。
+- **长篇章节与整篇论文自适应占比计分（Ratio-Based Scoring）**：默认按总句数占比 + 分项扣分上限（`penaltyCap`）计分，并将 `concise-cn` 默认长句预警放宽至 90 字（严重超长 125 字），彻底解决 150+ 句硕博论文整章检测因绝对句数累加直接扣到 0 分的问题。
+- **跨学科零改源码 DIY 文风配置接口**：支持 `<workspace>/.cross-swarm/style.json`、`~/.gemini/cross-swarm/style.json`、`styleConfigPath` 以及 `styleGuidePath` Markdown 顶部 YAML Frontmatter 分层覆盖（支持 `extends`、`sentenceLength`、`singleBlockSections`、`ignoreParenPatterns`、`extraCliches`、`extraJargon`、`allowTerms`、`disableRules`）。
 
 ### v0.4.0
 - **平权共享白板与原生 `/swarm` 桥接 CLI（`bin/cs.mjs`）**：无 MCP 的 Antigravity 原生 `/swarm` 成员可直接读板、发帖、发质疑、`@mention`、记入延后备忘、直接唤醒空闲 Codex 成员及执行文风体检；Codex 成员支持 `@@MENTION` / `@@CHALLENGE` / `@@QUESTION` / `@@DEFER [P2|P3]` 指令，Codex 之间在 `maxAutoHops` 内自动路由，底层发给 Gemini 的质疑经 `PreInvocation` 钩子自动注入。

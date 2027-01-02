@@ -9,7 +9,7 @@ description: >-
   bilingual Apple HIG x Linear x Vercel live dashboard.
 ---
 
-# Cross-Swarm Peer Playbook (v0.4 — Equal-Peer Bridge, Convergence & Style Gate)
+# Cross-Swarm Peer Playbook (v0.4.1 — Equal-Peer Bridge, Convergence & DIY Style Gate)
 
 Use `cross-swarm_board` MCP tools together with the zero-MCP peer bridge CLI (`bin/cs.mjs`) to connect **Gemini peers** (Antigravity native `/swarm` members or subagents) and **GPT peers** (`gpt-6.3-astra` via local `codex.exe`) as equal collaborators on a shared persistent board.
 
@@ -32,7 +32,8 @@ Use `cross-swarm_board` MCP tools together with the zero-MCP peer bridge CLI (`b
 
 3. **Prevent GPT Style Contagion — Source Separation + Exit Style Purification Gate.**
    - For coding-only swarms, keep `styleProfile="none"` (zero overhead).
-   - For academic papers, reports, or user-facing prose, set `styleProfile="academic-en" | "concise-cn" | "custom"` (and optional `styleGuidePath`) in `swarm_create` or via the dashboard Governance Bar.
+   - For academic papers, reports, or user-facing prose, set `styleProfile="academic-en" | "concise-cn" | "custom"` (and optional `styleGuidePath` / `styleConfigPath`) in `swarm_create` or via the dashboard Governance Bar.
+   - **Cross-Discipline DIY Customization (`git pull` safe)**: Users in any field (finance, Chinese engineering theses, medicine, law, humanities) can drop `.cross-swarm/style.json` in their project root (or `~/.gemini/cross-swarm/style.json` globally, or add YAML Frontmatter at the top of their `styleGuidePath` `.md` file) with `"extends": "academic-en" | "concise-cn"` to customize `sentenceLength` (`warn`, `fail`, `maxWarnRatio`, `penaltyCap`), `scoringMode` (`"ratio"` default vs `"count"`), `ignoreParenPatterns`, `extraCliches`, `extraJargon`, `allowTerms`, `disableRules`, and `singleBlockSections`.
    - **Source separation**: Treat GPT audit replies as factual/logical evidence ONLY; NEVER copy GPT's defensive hedging, lawyer-style disclaimers, stacked parenthetical numbers, or internal engineering jargon into final prose.
    - **Exit purification**: Before final delivery, run `style_check(swarmId, filePath=...)` (0 tokens). If it returns `needs_purification`, run a **clean-context purification pass** (a fresh subagent that does NOT read GPT's audit chat history — only the draft + immutable facts + style guide + `style_check` report), preserve every number/fact verbatim, then re-run `style_check` until `Style Gate: PASS`.
 

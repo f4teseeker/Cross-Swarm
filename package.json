@@ -1,6 +1,6 @@
 {
   "name": "cross-swarm",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Peer Dual-Fleet Multi-Agent Swarm Bridge, Anti-Nitpick Convergence Gates, Style Purification Gate & Bilingual Live Dashboard for Antigravity (/swarm) + Codex CLI",

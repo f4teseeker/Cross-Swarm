@@ -1,4 +1,4 @@
-# Cross-Swarm (v0.4.0) — Peer Dual-Fleet Antigravity (`/swarm`) × Codex Bridge Plugin
+# Cross-Swarm (v0.4.1) — Peer Dual-Fleet Antigravity (`/swarm`) × Codex Bridge Plugin
 
 <p align="center">
   <strong>English</strong> &nbsp;|&nbsp; <a href="./README.zh-CN.md">简体中文</a>
@@ -81,7 +81,40 @@ Focus strictly on P0 and important P1 defects; park non-blocking P2/P3 polish it
 
 ---
 
-### 3. Practical Tips & Zero-MCP Bridge CLI
+### 3. Cross-Discipline DIY Style Rules (`v0.4.1`)
+
+Different disciplines (financial econometrics, engineering dissertations, medicine, law, humanities) have very different conventions for sentence length, notation, and terminology. You can customize `style_check` **without editing plugin code** (100% preserved across `git pull` upgrades) via either:
+
+1. **Workspace JSON**: `<your-project>/.cross-swarm/style.json` (or user-global `~/.gemini/cross-swarm/style.json`), OR
+2. **Single Dual-Use Markdown**: Add YAML Frontmatter at the top of your `styleGuidePath` `.md` file so one file configures **both** the 0-token deterministic scanner and the prose instructions for the purification subagent.
+
+All fields are optional and inherit via `"extends": "academic-en"` or `"extends": "concise-cn"`:
+
+```json
+{
+  "extends": "concise-cn",
+  "scoringMode": "ratio",
+  "sentenceLength": {
+    "warn": 95,
+    "fail": 130,
+    "maxWarnRatio": 0.12,
+    "maxFailRatio": 0.04,
+    "penaltyCap": 28
+  },
+  "singleBlockSections": ["Introduction", "Conclusion"],
+  "ignoreParenPatterns": ["^\\d+\\.\\d+$", "^GB/T\\s*"],
+  "extraCliches": ["needless to say"],
+  "extraJargon": ["internal-lab-tag"],
+  "allowTerms": ["Row 3"],
+  "disableRules": ["semicolon_chaining"]
+}
+```
+
+> Tip: You don't even have to write JSON by hand — just tell Antigravity: *"Generate a `.cross-swarm/style.json` tailored for a [your discipline & language] thesis/journal paper."*
+
+---
+
+### 4. Practical Tips & Zero-MCP Bridge CLI
 
 1. **Keep Style Gate Off for pure code, On for human-facing prose**: Zero overhead during engineering; deterministic anti-GPT protection during writing.
 2. **Break perfectionist loops in one click**: If an auditor hits `maxBlockRounds` (default 2), the dashboard displays a convergence alert — open **Diffs & Gate**, verify no true P0 remains, and click **Approve Merge**.
@@ -100,9 +133,9 @@ Focus strictly on P0 and important P1 defects; park non-blocking P2/P3 polish it
 
 ## Multi-Device Sync & Installation
 
-Because `dist/board.html` is tracked in Git and v0.4.0 adds **zero** native C++ or extra runtime dependencies:
+Because `dist/board.html` is tracked in Git and v0.4.1 adds **zero** native C++ or extra runtime dependencies:
 
-### Upgrade Existing Devices (`v0.1.x` / `v0.2.x` / `v0.3.x` → `v0.4.0`)
+### Upgrade Existing Devices (`v0.1.x` – `v0.4.0` → `v0.4.1`)
 
 ```bash
 cd ~/.gemini/config/plugins/cross-swarm
@@ -130,6 +163,11 @@ npm test
 ---
 
 ## Release Notes
+
+### v0.4.1
+- **Full Math & Academic Notation Filtering in `.md` & `.tex`**: Strips display/inline LaTeX math (`$$...$$`, `$...$`, `\[...\]`, `\(...\)`, `amsmath` blocks, Word `<m:oMath>`) in Markdown as well as TeX, preserves escaped `\%` safely when stripping TeX comments, and exempts equation tags `(3.12)`, model orders (`AR(1)`, `GARCH(1,1)`), cross-references `(Table 2)`, and author-year citations from parenthetical number counts while still catching prose p-value/statistic dumps.
+- **Length-Normalized Ratio Scoring for Long Chapters & Full Papers**: Replaces uncapped absolute-count deductions with document-length-normalized ratio thresholds (`scoringMode: "ratio"` default, per-category `penaltyCap`, and 90-char warn / 125-char fail baseline for `concise-cn`) so 150–400 sentence thesis chapters and journal papers score smoothly without collapsing to 0.
+- **Cross-Discipline DIY Style Configuration**: Supports layered, `git pull`-safe customization via `<workspace>/.cross-swarm/style.json`, `~/.gemini/cross-swarm/style.json`, `styleConfigPath`, or YAML Frontmatter inside `styleGuidePath` `.md` files (`extends`, `sentenceLength`, `singleBlockSections`, `ignoreParenPatterns`, `extraCliches`, `extraJargon`, `allowTerms`, `disableRules`).
 
 ### v0.4.0
 - **Equal-Peer Board & Native `/swarm` Bridge CLI (`bin/cs.mjs`)**: MCP-less Antigravity native `/swarm` workers can directly `read`, `post`, `challenge`, `@mention`, `defer`, `route` to idle Codex peers, and run `style-check`. Codex peers can emit `@@MENTION`, `@@CHALLENGE`, `@@QUESTION`, and `@@DEFER [P2|P3]` directives with bounded `maxAutoHops` auto-routing and `PreInvocation` peer-feedback auto-injection.

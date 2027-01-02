@@ -1,7 +1,7 @@
 {
   "name": "cross-swarm",
   "displayName": "Cross-Swarm",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Peer-to-peer dual-fleet swarm bridge linking Antigravity native /swarm (Gemini) and local Codex CLI (gpt-6.3-astra) on a shared board with 3-state anti-nitpick convergence gates (pass_with_notes + Deferred Parking Lot), exit Style Purification Gate, territory locks, lifecycle hooks, and a bilingual live dashboard.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

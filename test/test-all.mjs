@@ -708,6 +708,127 @@ try {
   const afterStyleSnap = await client.callTool({ name: 'app_get_state', arguments: { swarmId } });
   assert.equal(afterStyleSnap.structuredContent.swarm.styleGate.status, 'pass');
 
+  // 9b. v0.4.1 Markdown LaTeX math, equation tags (3.12), and model orders AR(1)/GARCH(1,1) stripping
+  const mdWithMath = [
+    '# Chapter 3 Methodology',
+    '',
+    'We model conditional variance using an AR(1) and GARCH(1,1) baseline (Corsi, 2009; Hansen, 2012).',
+    'The state recursion in (3.12) and (Table 2) satisfies $\\sigma_t^2 = \\exp(\\log \\tau_t + h_t)$ where $z_t \\sim \\mathcal{N}(0, 1)$ and $u_t = (y_{t-1,1}, \\dots, y_{t-1,24})^\\top$.',
+    '',
+    '$$',
+    'y_t = \\beta_0 + \\sum_{k=1}^{24} \\phi_k(w_2) X_{t,k} + \\varepsilon_t \\qquad (3.12)',
+    '$$',
+    '',
+    'Empirical checks in (Appendix B.1) confirm stable convergence across horizons.',
+  ].join('\n');
+  const mdMathRes = await client.callTool({
+    name: 'style_check',
+    arguments: { swarmId, text: mdWithMath, profile: 'academic-en' },
+  });
+  assert.ok(!mdMathRes.isError);
+  assert.equal(mdMathRes.structuredContent.passed, true, 'Markdown with LaTeX math and (3.12) eq tags must pass cleanly');
+  assert.equal(mdMathRes.structuredContent.metrics.parentheticalNumbers, 0, 'Math formulas, (3.12), AR(1), GARCH(1,1), and (Table 2) must not inflate parentheticalNumbers');
+
+  // Prose stat dump with inline math ($-0.60\%$, $p = 0.392$) MUST still be caught
+  const texInlineStatDump =
+    '\\section{Results}\nThe model improves accuracy ($-0.60\\%$, $p = 0.392$, $t = -1.85$) across the sample. Another check ($+1.25\\%$, $p = 0.014$, $t = 2.45$) confirms the pattern.\n';
+  const statDumpRes = await client.callTool({
+    name: 'style_check',
+    arguments: { text: texInlineStatDump, profile: 'academic-en' },
+  });
+  assert.ok(statDumpRes.structuredContent.metrics.parentheticalNumbers >= 2, 'Prose parenthetical p-value dumps must still be counted');
+
+  // 9c. v0.4.1 Ratio-based Chinese thesis chapter scoring (160 sentences with 14 sentences of ~84 chars must NOT drop to 0)
+  const normalCnSent = '本文构建了跨资产门控波动率预测模型，并在多步滚动样本框架下系统评估了统计损失与组合净夏普表现。';
+  const medium84CnSent =
+    '在实验设计方面，本文结合高频五分钟日内收益序列与滚动估计窗口机制，对比了多类参数化计量基准与深度序列网络在不同波动状态下的预测稳定性（见表 3.2）。';
+  const chapterLines = ['# 第三章 实证分析', '', '$$ E_i = \\sum_{j=1}^{24} w_{ij} X_{t,j} \\qquad (3.12) $$', ''];
+  for (let i = 0; i < 146; i += 1) chapterLines.push(normalCnSent);
+  for (let i = 0; i < 14; i += 1) chapterLines.push(`${medium84CnSent}（3.${i + 1}）`);
+  const cnChapterRes = await client.callTool({
+    name: 'style_check',
+    arguments: { text: chapterLines.join('\n'), profile: 'concise-cn' },
+  });
+  assert.ok(!cnChapterRes.isError);
+  assert.equal(cnChapterRes.structuredContent.passed, true, '160-sentence Chinese chapter with 14 ~84-char sentences must pass under v0.4.1 ratio scoring');
+  assert.ok(cnChapterRes.structuredContent.score >= 85, `Expected high score >= 85, got ${cnChapterRes.structuredContent.score}`);
+  assert.equal(cnChapterRes.structuredContent.metrics.parentheticalNumbers, 0, 'Chinese eq/table refs must not inflate parentheticalNumbers');
+
+  // 9d. v0.4.1 Cross-Discipline DIY Config (.cross-swarm/style.json + Markdown YAML frontmatter)
+  const wsStyleDir = path.join(repoDir, '.cross-swarm');
+  fs.mkdirSync(wsStyleDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(wsStyleDir, 'style.json'),
+    JSON.stringify(
+      {
+        extends: 'academic-en',
+        singleBlockSections: ['Introduction'],
+        extraJargon: ['Online Appendix'],
+        allowTerms: ['Row 3'],
+        disableRules: ['prose_boldface'],
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  );
+  const diyDraftPath = path.join(repoDir, 'draft_diy.tex');
+  fs.writeFileSync(
+    diyDraftPath,
+    [
+      '\\begin{document}',
+      '\\section{Introduction}',
+      'We evaluate Row 3 with \\textbf{allowed bold} while avoiding Online Appendix leaks.',
+      '\\subsection{Forbidden Subheading}',
+      'This subheading violates singleBlockSections in Introduction.',
+      '\\end{document}',
+    ].join('\n'),
+    'utf8',
+  );
+  const diyRes = await client.callTool({
+    name: 'style_check',
+    arguments: { swarmId, filePath: diyDraftPath, profile: 'custom' },
+  });
+  assert.ok(!diyRes.isError);
+  const diyCodes = diyRes.structuredContent.issues.map((i) => i.code);
+  assert.ok(diyCodes.includes('forbidden_subsection_in_narrative_chapter'), 'singleBlockSections must catch \\subsection inside Introduction');
+  assert.ok(diyCodes.includes('internal_engineering_jargon'), 'extraJargon must catch Online Appendix');
+  assert.ok(!diyCodes.includes('prose_boldface'), 'disableRules must suppress prose_boldface');
+  assert.ok(
+    !diyRes.structuredContent.issues.some((i) => i.detail.includes('Row 3')),
+    'allowTerms must exempt Row 3 from default jargon list',
+  );
+
+  // Markdown styleGuidePath with YAML frontmatter override
+  const fmGuidePath = path.join(repoDir, 'custom_cn_guide.md');
+  fs.writeFileSync(
+    fmGuidePath,
+    [
+      '---',
+      'extends: concise-cn',
+      'sentenceLength:',
+      '  warn: 115',
+      '  fail: 150',
+      'extraCliches:',
+      '  - "套话测试词"',
+      '---',
+      '# Custom Discipline Style Guide',
+      'Keep technical definitions clear.',
+    ].join('\n'),
+    'utf8',
+  );
+  const fmRes = await client.callTool({
+    name: 'style_check',
+    arguments: {
+      text: '本段包含一个套话测试词，用于验证基于 Markdown 顶部 Frontmatter 的学科自定义词库与句长阈值覆盖能力是否正常生效。',
+      profile: 'custom',
+      styleGuidePath: fmGuidePath,
+    },
+  });
+  assert.ok(!fmRes.isError);
+  assert.equal(fmRes.structuredContent.metrics.longSentenceWarnThreshold, 115);
+  assert.ok(fmRes.structuredContent.issues.some((i) => i.code === 'cn_ai_boilerplate'));
+
   const runCli = (args) =>
     JSON.parse(
       execFileSync(process.execPath, [BRIDGE_CLI, '--data-dir', dataDir, '--swarm', swarmId, ...args], {
@@ -813,7 +934,7 @@ try {
   );
   console.log('   OK (Idempotent sanitizeName, legacy trailing-hyphen lookup & completed-swarm guard verified)');
 
-  console.log('\nALL CROSS-SWARM v0.4.0 E2E TESTS PASSED!');
+  console.log('\nALL CROSS-SWARM v0.4.1 E2E TESTS PASSED!');
 } finally {
   await client.close();
   fs.rmSync(tmpBase, { recursive: true, force: true });

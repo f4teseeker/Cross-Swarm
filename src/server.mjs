@@ -1443,11 +1443,12 @@ server.registerTool(
       filePath: z.string().optional().describe('Path to target .tex / .md / .txt file to audit.'),
       text: z.string().optional().describe('Inline draft text to audit (when filePath is omitted).'),
       profile: z.enum(['none', 'academic-en', 'concise-cn', 'custom']).optional(),
-      styleGuidePath: z.string().optional().describe('Optional custom style guide file path.'),
+      styleGuidePath: z.string().optional().describe('Optional custom style guide (.md with optional YAML frontmatter, or .json) file path.'),
+      styleConfigPath: z.string().optional().describe('Optional path to custom style rules JSON (defaults to <workspace>/.cross-swarm/style.json or ~/.gemini/cross-swarm/style.json).'),
       purifiedBy: z.string().optional().describe('Optional peer name that performed purification.'),
     },
   },
-  async ({ swarmId, filePath, text, profile, styleGuidePath, purifiedBy }) => {
+  async ({ swarmId, filePath, text, profile, styleGuidePath, styleConfigPath, purifiedBy }) => {
     try {
       if (!filePath && !text) return errText('style_check requires either filePath or text.');
       const resolvedId = swarmId ? store.resolveSwarmId(swarmId) : null;
@@ -1464,6 +1465,8 @@ server.registerTool(
         filePath: filePath || null,
         profile: effectiveProfile,
         styleGuidePath: effectiveGuide,
+        styleConfigPath: styleConfigPath || null,
+        workspace: sw?.workspace || null,
       });
 
       if (resolvedId) {

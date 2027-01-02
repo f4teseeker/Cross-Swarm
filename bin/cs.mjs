@@ -83,7 +83,7 @@ Commands:
   inbox                  Read unread peer @mentions/challenges for a peer (--peer <name> [--ack])
   defer                  Park non-blocking P2/P3 nitpick (--author <name> --text "..." [--severity P2|P3] [--target <worker>])
   route                  Request server.mjs to auto-wake a Codex peer (--from <name> --to <codexWorker> --message "...")
-  style-check            Run 0-token Style Gate check (--file <path>|--text "..." [--profile academic-en|concise-cn|custom] [--record])`);
+  style-check            Run 0-token Style Gate check (--file <path>|--text "..." [--profile academic-en|concise-cn|custom] [--guide <md/json>] [--config <json>] [--record])`);
 }
 
 function main() {
@@ -229,13 +229,15 @@ function main() {
     if (!filePath && !text) throw new Error('style-check requires --file <path> or --text "...".');
 
     let swarmId = null;
+    let sw = null;
     let profile = flags.profile ? String(flags.profile) : null;
     let styleGuidePath = flags.guide ? String(flags.guide) : null;
+    const styleConfigPath = flags.config ? String(flags.config) : null;
 
     if (flags.record || flags.swarm || !profile) {
       try {
         swarmId = resolveSwarmId(store, flags);
-        const sw = store.getSwarm(swarmId);
+        sw = store.getSwarm(swarmId);
         if (!profile) profile = sw?.governance?.styleProfile && sw.governance.styleProfile !== 'none' ? sw.governance.styleProfile : 'academic-en';
         if (!styleGuidePath) styleGuidePath = sw?.governance?.styleGuidePath || null;
       } catch {
@@ -243,7 +245,14 @@ function main() {
       }
     }
 
-    const report = runStyleCheck({ text, filePath, profile, styleGuidePath });
+    const report = runStyleCheck({
+      text,
+      filePath,
+      profile,
+      styleGuidePath,
+      styleConfigPath,
+      workspace: flags.workspace ? String(flags.workspace) : sw?.workspace || process.cwd(),
+    });
     if (flags.record && swarmId) {
       store.updateStyleGate(swarmId, {
         profile: report.profile,
