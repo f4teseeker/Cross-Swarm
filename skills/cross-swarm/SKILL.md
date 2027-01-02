@@ -1,54 +1,58 @@
 ---
 name: cross-swarm
 description: >-
-  Orchestrate a Dual-Fleet Cross-Agent Multi-Agent Swarm combining Antigravity
-  (Gemini Neon/Hydrogen Coordinator + auto-tracked subagents/native swarm),
-  local Codex CLI (gpt-6.3-astra), and optional zero-automation manual
-  human-in-the-loop slots with hard merge gates, file territory locks, lossless
-  pinned contracts, lifecycle hooks, and an Apple HIG x Linear x Vercel live
-  dashboard.
+  Orchestrate a Peer-to-Peer Dual-Fleet Multi-Agent Swarm bridging Antigravity
+  (including native /swarm Gemini peers + subagents) and local Codex CLI
+  (gpt-6.3-astra) on a shared board with 3-state anti-nitpick convergence gates
+  (pass / pass_with_notes / block + Deferred Notes Parking Lot), exit Style
+  Purification Gate, territory locks, pinned contracts, lifecycle hooks, and a
+  bilingual Apple HIG x Linear x Vercel live dashboard.
 ---
 
-# Cross-Swarm Coordinator Playbook (v0.3 — Hard-Gated Dual-Fleet Edition)
+# Cross-Swarm Peer Playbook (v0.4 — Equal-Peer Bridge, Convergence & Style Gate)
 
-Use the `cross-swarm_board` MCP tools to coordinate **both** the **Gemini · Neon Swarm** (Lead Coordinator + parallel Gemini Neon/Hydrogen/Flash subagents) and the **GPT · Astra Swarm** (`gpt-6.3-astra` via local `codex.exe`), plus optional zero-risk Manual Slots, on a unified live dashboard with code-enforced governance gates.
+Use `cross-swarm_board` MCP tools together with the zero-MCP peer bridge CLI (`bin/cs.mjs`) to connect **Gemini peers** (Antigravity native `/swarm` members or subagents) and **GPT peers** (`gpt-6.3-astra` via local `codex.exe`) as equal collaborators on a shared persistent board.
 
 ## Golden Rules
 
-1. **Open the live dashboard early.** Right after `swarm_create` (which auto-registers `neon-coordinator` and pins the `goal`), call `open_board(swarmId)` so the user sees both fleets, governance gates, and pinned contracts live in the side pane. Pass `strictGate: true` on high-stakes coding swarms so no worktree can merge without independent auditor `PASS` or human dashboard approval.
-2. **Pin contracts first & assign `ownedPaths` territory locks before parallel coding.**
-   - Before dispatching multiple writers, post an explicit interface/scope contract via `board_post(swarmId, author="neon-coordinator", kind="contract", content=...)` (auto-pinned and never evicted from worker context, with full Markdown archived on disk under `board_md/`).
-   - Give every `worktree` coder disjoint `ownedPaths` (e.g., `["src/api/"]` vs `["src/ui/"]`). Overlapping writers are rejected at `worker_spawn`, and out-of-bounds edits are hard-blocked at `worker_merge`.
-3. **Respect separation of powers & hard merge gates.**
-   - `worker_merge(dryRun: false)` is code-blocked unless `worker_merge(dryRun: true)` passes against the **exact current worktree fingerprint**.
-   - Use `gate_review(swarmId, workerName, reviewer, verdict="pass"|"block", summary)` to bind an independent auditor's verdict (`reviewer !== workerName`) to the current diff fingerprint.
-   - Any active `BLOCK` verdict vetoes `worker_merge` until fixed + re-audited or explicitly overridden by the human clicking **Approve Merge** in the dashboard.
-4. **Zero check-in tax with Antigravity Lifecycle Hooks (plus optional rich milestones).**
-   - `hooks.json` (`PostToolUse` on `invoke_subagent|swarm`, `PreInvocation`, `Stop`) automatically mirrors Gemini subagent launches onto the dashboard, cleans up lingering coordinator status on turn end, and **auto-injects unread Human Steering Notes** posted from the dashboard directly into your next turn.
-   - You only need explicit `worker_spawn(provider="gemini")` or `worker_update` when attaching custom `phase`, `progress`, or `board_post(..., markWorkerIdle=true)` deliverables.
-5. **Respect zero-automation user slots & safe Codex isolation modes.**
-   - Include human-in-the-loop user reviewers via `worker_spawn(provider="manual")`.
-   - `mode: "read-only"` (default): for **auditors, reviewers, methodology theorists, code analysts** (zero write-conflict risk; reads current uncommitted files directly).
-   - `mode: "worktree"`: for **parallel coders or experimenters** inside a Git repository. Always inspect with `worker_diff`, audit with `gate_review`, verify with `worker_merge(dryRun: true)`, then apply cleanly with `worker_merge(dryRun: false, cleanup: true)`.
-   - `mode: "shared-write"`: **only** when the workspace is not a Git repo or strictly one writer is active.
-6. **Never busy-poll slow reasoning turns.**
-   - `worker_spawn` and `worker_send` return immediately (non-blocking).
-   - Use `worker_wait(swarmId, workerNames, timeoutSec=55)` for normal/medium tasks.
-   - If a heavy `gpt-6.3-astra (high/xhigh)` turn is still running after `worker_wait`, run the returned event-driven `waitCommand` via `run_command` with `WaitMsBeforeAsync: 500` and `NotificationTimeoutSeconds: 300`, then stop calling tools and let Antigravity wake you up reactively at **0 token cost**.
-7. **Respect round & concurrency guardrails.** Default limits (`maxRounds: 4`, `maxConcurrentCodex: 2`) prevent runaway debate loops and preserve 5-hour quota.
+1. **Equal-Peer Board & Native `/swarm` Integration (Zero-MCP Bridge CLI).**
+   - `swarm_create` defaults to `topology="peer"` and returns a ready-to-paste `bridgeCli` command (`node "<PLUGIN_ROOT>/bin/cs.mjs" --data-dir "<DATA_DIR>" --swarm "<swarmId>"`).
+   - Whenever running alongside Antigravity's native `/swarm`, include that `bridgeCli` command in each native Gemini worker's brief so any MCP-less Gemini peer can directly:
+     - Read board & contracts: `<bridgeCli> read --limit 15`
+     - Post findings, challenges, or questions: `<bridgeCli> post --author <name> --kind challenge|question|update --to <peer> --content "..."`
+     - Directly wake an idle Codex peer: `<bridgeCli> route --from <name> --to <astra-worker> --message "..."`
+     - Park non-blocking P2/P3 nitpicks: `<bridgeCli> defer --author <name> --severity P3 --text "..."`
+     - Run 0-token prose audit: `<bridgeCli> style-check --file <path> --record`
+   - Codex peers can likewise emit `@@MENTION: @peer`, `@@CHALLENGE: @peer`, `@@QUESTION: @peer`, and `@@DEFER [P2|P3]: <detail>` lines. Codex-to-Codex mentions auto-route within `maxAutoHops` (default 2), and bottom-up peer challenges/mentions to Gemini are auto-injected via the `PreInvocation` hook so peer feedback is never ignored.
+
+2. **Prevent Infinite GPT Nitpicking — 3-State Convergence Gate (`pass` / `pass_with_notes` / `block`).**
+   - Only **P0** (correctness/math/build/contract failure) or **important P1** (substantive defect) may trigger `gate_review(verdict="block", blockers=[...])`. Code enforces non-empty `blockers[]` on every `block`.
+   - When P0 and important P1 are zero, **DO NOT stall convergence**: call `gate_review(verdict="pass_with_notes", deferredNotes=[{severity:"P2"|"P3", text:"..."}])`. This unlocks `strictGate` merges AND parks minor details in the dashboard's **Deferred Notes Parking Lot**.
+   - Respect `maxBlockRounds` (default 2): if a unit hits the block cap, escalate cleanly to the user or convert non-critical items to deferred notes.
+
+3. **Prevent GPT Style Contagion — Source Separation + Exit Style Purification Gate.**
+   - For coding-only swarms, keep `styleProfile="none"` (zero overhead).
+   - For academic papers, reports, or user-facing prose, set `styleProfile="academic-en" | "concise-cn" | "custom"` (and optional `styleGuidePath`) in `swarm_create` or via the dashboard Governance Bar.
+   - **Source separation**: Treat GPT audit replies as factual/logical evidence ONLY; NEVER copy GPT's defensive hedging, lawyer-style disclaimers, stacked parenthetical numbers, or internal engineering jargon into final prose.
+   - **Exit purification**: Before final delivery, run `style_check(swarmId, filePath=...)` (0 tokens). If it returns `needs_purification`, run a **clean-context purification pass** (a fresh subagent that does NOT read GPT's audit chat history — only the draft + immutable facts + style guide + `style_check` report), preserve every number/fact verbatim, then re-run `style_check` until `Style Gate: PASS`.
+
+4. **Pin Contracts First & Assign `ownedPaths` Territory Locks Before Parallel Coding.**
+   - Post interface/scope contracts via `board_post(kind="contract")` (auto-pinned, never evicted, lossless Markdown archived under `board_md/`).
+   - Assign disjoint `ownedPaths` to parallel `worktree` coders. `worker_merge(dryRun=false)` enforces matching `dryRun=true` fingerprint, territory compliance, auditor `BLOCK` veto, and `strictGate`.
+
+5. **Never Busy-Poll Slow Reasoning Turns & Open the Dashboard Early.**
+   - Call `open_board(swarmId)` right after `swarm_create`.
+   - Use `worker_wait(timeoutSec=55)` or the event-driven (`fs.watch`) background `waitCommand` via `run_command(WaitMsBeforeAsync=500)` for heavy `xhigh` turns at 0 token cost.
 
 ## Standard Workflows
 
-### A. Dual-Agent Cross-Review / Debate (Gemini Neon + GPT-6.3-Astra)
-1. `swarm_create(title, goal, workspace, coordinatorModel="Gemini Neon (XHigh)")` + `open_board(swarmId)`.
-2. Post the core constraints/spec via `board_post(author="neon-coordinator", kind="contract", ...)` so it stays pinned across all rounds (with lossless full Markdown path).
-3. Spawn `worker_spawn(swarmId, name="astra-auditor", provider="codex", mode="read-only", role="Independent Reviewer", brief=...)`.
-4. Wait via `worker_wait` (or background `waitCommand`). Check any surfaced unread Human Steering Notes immediately.
-5. Read Astra's full reply with `board_read`, evaluate critically, and either continue with `worker_send` (resuming Astra's exact `thread_id` & prompt cache) or publish the final synthesis via `board_post(author="neon-coordinator", kind="verdict", markWorkerIdle=true)`.
+### A. Native `/swarm` + GPT Peer Collaboration (Flat Multi-Model Swarm)
+1. `swarm_create(title, goal, workspace, topology="peer", styleProfile="none"|"academic-en"|"concise-cn")` + `open_board(swarmId)`.
+2. Pin shared constraints via `board_post(kind="contract", ...)`.
+3. Spawn GPT peer(s) (`worker_spawn(provider="codex", ...)`) and pass the returned `bridgeCli` command in native `/swarm` Gemini workers' briefs so Gemini and GPT peers exchange direct feedback, `@mentions`, and `@@DEFER` notes on one shared board.
+4. Keep `maxAutoHops` (default 2) and `maxBlockRounds` (default 2) active to protect quota and guarantee convergence.
 
-### B. Hard-Gated Parallel Dual-Fleet Engineering Swarm
-1. `swarm_create(..., strictGate=true)` + `open_board(swarmId)`.
-2. Freeze interfaces via `board_post(author="neon-coordinator", kind="contract", content=...)`.
-3. In the **same turn**, dispatch disjoint writers (`worker_spawn(provider="codex", mode="worktree", ownedPaths=[...])`) and parallel Gemini researchers/builders (`invoke_subagent`, auto-tracked by hooks).
-4. Once a worktree coder finishes, inspect `worker_diff` (checks territory compliance & fingerprint), have an **independent** auditor (Gemini or read-only Astra) review and sign `gate_review(workerName, reviewer, verdict="pass"|"block", summary)`.
-5. Run `worker_merge(dryRun: true)` to pass Stage 1, confirm Stage 2 (Auditor PASS) or Stage 3 (Human Dashboard Approval), then apply via `worker_merge(dryRun: false, cleanup: true)`.
+### B. Prose / Paper Deliverable with Style Purification Gate
+1. Run peer drafting & GPT numerical/logical audit (recording P2/P3 nitpicks in `deferred_notes` instead of stalling).
+2. Run `style_check(swarmId, filePath="<draft>")`.
+3. If `needs_purification`, spawn a fresh clean-context Gemini subagent (NO GPT audit transcript in context) with the draft + fact sheet + style guide to rewrite prose cleanly, then re-run `style_check` to flip `Style Gate` to `PASS`.

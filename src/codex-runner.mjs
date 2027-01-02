@@ -10,6 +10,46 @@ function clip(str, max = 180) {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
+function parsePeerDirectives(text, knownWorkers = [], selfName = '') {
+  const raw = String(text || '');
+  const deferred = [];
+  const mentions = new Set();
+  let kindOverride = null;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    const deferMatch = trimmed.match(/^@@DEFER(?:\s*\[(P2|P3)\])?\s*:\s*(.+)$/i);
+    if (deferMatch) {
+      deferred.push({
+        severity: (deferMatch[1] || 'P3').toUpperCase(),
+        text: deferMatch[2].trim(),
+      });
+      continue;
+    }
+    const mentionMatch = trimmed.match(/^@@(MENTION|CHALLENGE|QUESTION)\s*:\s*(.+)$/i);
+    if (mentionMatch) {
+      const directive = mentionMatch[1].toUpperCase();
+      if (directive === 'CHALLENGE') kindOverride = 'challenge';
+      else if (directive === 'QUESTION' && !kindOverride) kindOverride = 'question';
+      for (const m of mentionMatch[2].matchAll(/@([a-z0-9_-]+)/gi)) {
+        const name = m[1].toLowerCase();
+        if (name && name !== selfName) mentions.add(name);
+      }
+    }
+  }
+
+  // Also detect direct @knownWorker mentions in the reply body
+  const knownSet = new Set((knownWorkers || []).map((n) => String(n).toLowerCase()));
+  for (const m of raw.matchAll(/(?:^|[\s(])@([a-z0-9_-]{2,32})\b/gi)) {
+    const name = m[1].toLowerCase();
+    if (name !== selfName && knownSet.has(name)) {
+      mentions.add(name);
+    }
+  }
+
+  return { deferred, mentions: Array.from(mentions), kindOverride };
+}
+
 function summarizeCodexEvent(ev) {
   if (!ev || typeof ev !== 'object') return null;
 
@@ -489,11 +529,33 @@ export class CodexRunner extends EventEmitter {
       };
 
       let postedMsg = null;
+      let parsedDirectives = { deferred: [], mentions: [], kindOverride: null };
       if (finalMessage) {
+        const curSwarm = this.store.getSwarm(swarmId);
+        const knownWorkers = Object.keys(curSwarm?.workers || {});
+        parsedDirectives = parsePeerDirectives(finalMessage, knownWorkers, workerName);
+
+        if (parsedDirectives.deferred.length > 0) {
+          this.store.addDeferredNotes(
+            swarmId,
+            parsedDirectives.deferred.map((d) => ({
+              author: workerName,
+              severity: d.severity,
+              text: d.text,
+            })),
+          );
+        }
+
+        const effectiveKind =
+          jobStatus === 'completed'
+            ? parsedDirectives.kindOverride || postKind
+            : 'error';
         postedMsg = this.store.postBoardMessage(swarmId, {
           author: workerName,
           authorType: 'codex',
-          kind: jobStatus === 'completed' ? postKind : 'error',
+          to: parsedDirectives.mentions[0] || null,
+          mentions: parsedDirectives.mentions,
+          kind: effectiveKind,
           summary: boardSummaryHint || `${workerName} (${resolvedModel}) finished in ${durationSec}s`,
           content: finalMessage,
           artifacts: [lastMsgPath],
@@ -544,7 +606,16 @@ export class CodexRunner extends EventEmitter {
         detail: postedMsg ? `Board #${postedMsg.id}` : errMsg || '',
       });
 
-      this.emit('done', { swarmId, workerName, jobId, status: jobStatus, messageId: postedMsg?.id || null });
+      this.emit('done', {
+        swarmId,
+        workerName,
+        jobId,
+        status: jobStatus,
+        messageId: postedMsg?.id || null,
+        mentions: parsedDirectives.mentions,
+        deferredCount: parsedDirectives.deferred.length,
+        finalMessage,
+      });
     });
 
     // Pipe prompt through UTF-8 stdin and close stdin cleanly

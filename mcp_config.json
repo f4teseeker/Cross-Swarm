@@ -31,6 +31,9 @@
         "gate_review": {
           "eager": true
         },
+        "style_check": {
+          "eager": true
+        },
         "board_post": {
           "eager": true
         },

@@ -5,7 +5,7 @@ import {
 } from '@modelcontextprotocol/ext-apps';
 import { z } from 'zod';
 
-const app = new App({ name: 'Cross-Swarm', version: '0.3.1' }, {});
+const app = new App({ name: 'Cross-Swarm', version: '0.4.0' }, {});
 
 // Crisp Linear/Geist-inspired 14px stroke SVG icons
 const ICONS = {
@@ -25,6 +25,8 @@ const ICONS = {
   chevronDown: `<svg class="ico-sm swarm-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4.2 6.2 3.8 3.8 3.8-3.8"/></svg>`,
   trash: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6 4.4V3.1c0-.5.4-.9.9-.9h2.2c.5 0 .9.4.9.9v1.3M4.4 4.4l.6 8.3c.1.7.6 1.2 1.3 1.2h3.4c.7 0 1.2-.5 1.3-1.2l.6-8.3M6.8 7.2v4.2M9.2 7.2v4.2"/></svg>`,
   search: `<svg class="ico-sm swarm-search-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7.2" cy="7.2" r="4.5"/><path d="m10.7 10.7 2.8 2.8"/></svg>`,
+  feather: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5C10.5 2.5 7 4.4 5.2 7.6L3 13l5.4-2.2c3.2-1.8 5.1-5.3 5.1-8.3Z"/><path d="M3 13 9.5 6.5"/></svg>`,
+  inbox: `<svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5 4.2 3.5h7.6l1.7 6v3.2c0 .5-.4.8-.8.8H3.3c-.4 0-.8-.3-.8-.8V9.5Z"/><path d="M2.5 9.5h3.2l1 1.6h2.6l1-1.6h3.2"/></svg>`,
 };
 
 // Complete Bilingual Dictionary (English & Simplified Chinese)
@@ -88,6 +90,27 @@ const I18N = {
     strictGateTip: 'When ON, worker_merge requires independent auditor PASS or your explicit approval in Diffs',
     dryRunRequired: 'Dry-Run Required',
     pinnedCount: 'Pinned ({n})',
+    deferredBtn: 'Deferred ({n})',
+    deferredTip: 'Non-blocking P2/P3 nitpicks parked so audits converge cleanly',
+    deferredTitle: 'Deferred Notes Parking Lot (Passed · Non-Blocking P2/P3)',
+    deferredEmpty: 'No deferred nitpicks parked yet.',
+    deferredShowAll: 'Show resolved',
+    deferredOpenOnly: 'Open only',
+    resolveBtn: 'Resolve',
+    dismissBtn: 'Dismiss',
+    reopenBtn: 'Reopen',
+    deferredUpdated: 'Deferred note #{id} marked {st}',
+    styleGateTip: 'Click to cycle Style Purification Gate profile (Off / Academic EN / Concise CN / Custom)',
+    styleOff: 'Style: Off',
+    styleAcademic: 'Style: Academic',
+    styleCn: 'Style: Concise CN',
+    styleCustom: 'Style: Custom',
+    stylePassTag: 'PASS',
+    styleNeedsTag: 'Needs Clean',
+    styleSwitched: 'Style Gate set to {label}',
+    gateAuditNotes: 'Pass + Notes',
+    stage2PassNotes: 'PASS + {n} Note(s)',
+    convergenceWarn: 'Convergence cap reached ({c}/{m} blocks): park P2/P3 nitpicks in Deferred Notes or click Approve Merge to proceed.',
     unreadNotes: '{n} unread note(s)',
     autoInjectActive: 'Auto-inject steering active',
 
@@ -237,6 +260,10 @@ const I18N = {
     kind_review: 'review',
     kind_verdict: 'verdict',
     kind_decision: 'decision',
+    kind_challenge: 'challenge',
+    kind_question: 'question',
+    kind_defer: 'deferred',
+    kind_style: 'style gate',
     kind_human: 'human',
     kind_error: 'error',
 
@@ -303,6 +330,27 @@ const I18N = {
     strictGateTip: '开启后，必须经独立审计 PASS 或你在「变更与门禁」中点击批准，系统才允许合入代码',
     dryRunRequired: '合入前必做预检',
     pinnedCount: '置顶契约 ({n})',
+    deferredBtn: '延后备忘 ({n})',
+    deferredTip: '查看已放行但暂不修改的 P2/P3 细节备忘（防 GPT 死抠细节不收敛）',
+    deferredTitle: '延后备忘录（已放行 · 暂不修改的 P2/P3 细节）',
+    deferredEmpty: '暂无延后记录的次要细节。',
+    deferredShowAll: '显示已处理',
+    deferredOpenOnly: '仅看待处理',
+    resolveBtn: '已处理',
+    dismissBtn: '忽略',
+    reopenBtn: '重开',
+    deferredUpdated: '备忘 #{id} 已更新为 {st}',
+    styleGateTip: '点击切换出口文风净化门模式（关闭 / 学术去AI / 中文精炼 / 自定义风格卡）',
+    styleOff: '文风门：关闭',
+    styleAcademic: '文风门：学术去AI',
+    styleCn: '文风门：中文精炼',
+    styleCustom: '文风门：自定义',
+    stylePassTag: '已净化',
+    styleNeedsTag: '待净化',
+    styleSwitched: '文风净化门已切换为：{label}',
+    gateAuditNotes: '通过+备忘',
+    stage2PassNotes: '通过（+{n} 备忘）',
+    convergenceWarn: '已达阻断上限（{c}/{m} 轮）：建议将 P2/P3 细节记入延后备忘录放行，或由你直接点击「批准合入」。',
     unreadNotes: '{n} 条未读指令',
     autoInjectActive: '人类指令自动注入已启用',
 
@@ -452,6 +500,10 @@ const I18N = {
     kind_review: '审计',
     kind_verdict: '裁决',
     kind_decision: '决策',
+    kind_challenge: '质疑',
+    kind_question: '提问',
+    kind_defer: '延后',
+    kind_style: '文风体检',
     kind_human: '人类',
     kind_error: '异常',
 
@@ -479,6 +531,8 @@ const state = {
   swarmSearch: '',
   confirmDeleteSwarmId: null,
   deletingSwarmId: null,
+  deferredOpen: false,
+  deferredShowAll: false,
   swarm: null,
   fleetSummary: null,
   geminiHealth: null,
@@ -1067,6 +1121,45 @@ async function toggleStrictGate() {
   }
 }
 
+async function cycleStyleProfile() {
+  if (!state.swarm) return;
+  const order = ['none', 'academic-en', 'concise-cn', 'custom'];
+  const cur = state.swarm.governance?.styleProfile || 'none';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  const labelMap = {
+    none: t('styleOff'),
+    'academic-en': t('styleAcademic'),
+    'concise-cn': t('styleCn'),
+    custom: t('styleCustom'),
+  };
+  try {
+    await app.callServerTool({
+      name: 'app_set_governance',
+      arguments: { swarmId: state.swarm.id, styleProfile: next },
+    });
+    showToast(t('styleSwitched', { label: labelMap[next] || next }));
+    state.stateVersion = null;
+    await refreshState(true);
+  } catch (err) {
+    showToast(t('gateToggleFailed', { err: err?.message || err }));
+  }
+}
+
+async function updateDeferredNoteStatus(noteId, status) {
+  if (!state.swarm) return;
+  try {
+    await app.callServerTool({
+      name: 'app_update_deferred_note',
+      arguments: { swarmId: state.swarm.id, noteId: Number(noteId), status },
+    });
+    showToast(t('deferredUpdated', { id: noteId, st: status }));
+    state.stateVersion = null;
+    await refreshState(true);
+  } catch (err) {
+    showToast(t('updateFailed', { err: err?.message || err }));
+  }
+}
+
 async function toggleHumanMergeApproval(workerName, approved) {
   if (!state.swarm) return;
   try {
@@ -1197,10 +1290,23 @@ function getGateSummaryForWorker(w) {
   const fp = w.worktree.currentFingerprint;
   const g = w.mergeGate || {};
   const dryOk = Boolean(g.lastDryRun?.ok && (!fp || g.lastDryRun?.fingerprint === fp));
-  const auditPass = Boolean(g.auditVerdict === 'pass' && (!fp || g.auditFingerprint === fp));
+  const auditPassWithNotes = Boolean(g.auditVerdict === 'pass_with_notes' && (!fp || g.auditFingerprint === fp));
+  const auditPass = Boolean((g.auditVerdict === 'pass' || g.auditVerdict === 'pass_with_notes') && (!fp || g.auditFingerprint === fp));
   const auditBlock = Boolean(g.auditVerdict === 'block' && (!fp || g.auditFingerprint === fp));
   const humanApproved = Boolean(fp && g.humanApprovedFingerprint === fp);
-  return { fp, dryOk, auditPass, auditBlock, humanApproved, auditReviewer: g.auditReviewer, auditSummary: g.auditSummary };
+  return {
+    fp,
+    dryOk,
+    auditPass,
+    auditPassWithNotes,
+    auditDeferredCount: Number(g.auditDeferredCount || 0),
+    auditBlock,
+    blockCount: Number(g.blockCount || 0),
+    convergenceEscalation: Boolean(g.convergenceEscalation),
+    humanApproved,
+    auditReviewer: g.auditReviewer,
+    auditSummary: g.auditSummary,
+  };
 }
 
 function renderWorkerCard(w) {
@@ -1230,11 +1336,13 @@ function renderWorkerCard(w) {
       ? t('gateBlocked')
       : gate.humanApproved
         ? t('gateApproved')
-        : gate.auditPass
-          ? t('gateAuditOk')
-          : gate.dryOk
-            ? t('gateDryOk')
-            : t('gateUnchecked')
+        : gate.auditPassWithNotes
+          ? t('gateAuditNotes')
+          : gate.auditPass
+            ? t('gateAuditOk')
+            : gate.dryOk
+              ? t('gateDryOk')
+              : t('gateUnchecked')
     : '';
 
   return `
@@ -1283,7 +1391,7 @@ function renderWorkerCard(w) {
           ${w.provider === 'manual' ? `<button class="sm primary" data-action="goto-manual" data-worker="${esc(w.name)}">${esc(t('slotBtn'))}</button>` : ''}
         </div>
         <div style="display:flex;gap:4px;">
-          ${w.isStale && isGemini ? `<button class="sm warn-btn" data-action="mark-idle" data-worker="${esc(w.name)}">${esc(t('markIdleBtn'))}</button>` : ''}
+          ${isGemini && (isRunning || w.isStale) ? `<button class="sm ${w.isStale ? 'warn-btn' : 'quiet'}" data-action="mark-idle" data-worker="${esc(w.name)}">${esc(t('markIdleBtn'))}</button>` : ''}
           ${isRunning && isCodex ? `<button class="sm danger" data-action="stop-worker" data-worker="${esc(w.name)}">${esc(t('stopBtn'))}</button>` : ''}
         </div>
       </div>
@@ -1331,7 +1439,7 @@ function renderCompactRow(w) {
       <div style="display:flex;gap:4px;justify-content:flex-end;">
         ${gate ? `<button class="sm" data-action="open-diff" data-worker="${esc(w.name)}">${ICONS.branch}${esc(t('gateShort'))}</button>` : ''}
         ${w.lastMessageId ? `<button class="sm quiet" data-action="jump-board" data-worker="${esc(w.name)}">#${w.lastMessageId}</button>` : ''}
-        ${w.isStale ? `<button class="sm warn-btn" data-action="mark-idle" data-worker="${esc(w.name)}">${esc(t('idleShort'))}</button>` : ''}
+        ${w.provider === 'gemini' && (w.status === 'running' || w.isStale) ? `<button class="sm ${w.isStale ? 'warn-btn' : 'quiet'}" data-action="mark-idle" data-worker="${esc(w.name)}">${esc(t('idleShort'))}</button>` : ''}
         ${w.status === 'running' && w.provider === 'codex' ? `<button class="sm danger" data-action="stop-worker" data-worker="${esc(w.name)}">${esc(t('stopBtn'))}</button>` : ''}
       </div>
     </div>
@@ -1370,6 +1478,38 @@ function renderDualFleetHero(swarm, fleet) {
             ${esc(gov.strictGate ? t('strictGateOn') : t('strictGateOff'))}
           </button>
           <span class="chip">${ICONS.check}${esc(t('dryRunRequired'))}</span>
+          ${(() => {
+            const prof = gov.styleProfile || 'none';
+            const sg = swarm.styleGate || {};
+            const profLabel =
+              prof === 'academic-en'
+                ? t('styleAcademic')
+                : prof === 'concise-cn'
+                  ? t('styleCn')
+                  : prof === 'custom'
+                    ? t('styleCustom')
+                    : t('styleOff');
+            const stCls =
+              prof === 'none'
+                ? 'quiet'
+                : sg.status === 'pass'
+                  ? ''
+                  : sg.status === 'needs_purification'
+                    ? 'warn-btn'
+                    : '';
+            const suffix =
+              prof === 'none'
+                ? ''
+                : sg.status === 'pass'
+                  ? ` · ${t('stylePassTag')}${sg.score !== null && sg.score !== undefined ? ` (${sg.score})` : ''}`
+                  : sg.status === 'needs_purification'
+                    ? ` · ${t('styleNeedsTag')}`
+                    : '';
+            return `<button class="sm ${stCls}" id="btn-cycle-style-profile" style="${sg.status === 'pass' && prof !== 'none' ? 'border-color:var(--green-border);color:var(--green);background:var(--green-tint);' : ''}" title="${esc(t('styleGateTip'))}">${ICONS.feather}${esc(profLabel + suffix)}</button>`;
+          })()}
+          <button class="sm ${state.deferredOpen ? 'primary' : gov.openDeferredCount > 0 ? '' : 'quiet'}" id="btn-toggle-deferred" title="${esc(t('deferredTip'))}">
+            ${ICONS.inbox}${esc(t('deferredBtn', { n: gov.openDeferredCount || 0 }))}
+          </button>
           <button class="sm quiet" id="btn-jump-pinned">${ICONS.pin}${esc(t('pinnedCount', { n: gov.pinnedCount }))}</button>
         </div>
         <div class="gov-right">
@@ -1380,6 +1520,54 @@ function renderDualFleetHero(swarm, fleet) {
           }
         </div>
       </div>
+
+      ${
+        state.deferredOpen
+          ? (() => {
+              const allNotes = Array.isArray(swarm.deferredNotes) ? swarm.deferredNotes : [];
+              const shown = state.deferredShowAll ? allNotes : allNotes.filter((n) => n.status === 'open');
+              return `
+                <div class="deferred-drawer">
+                  <div class="panel-head">
+                    <span class="panel-title">${ICONS.inbox}<span>${esc(t('deferredTitle'))}</span></span>
+                    <div style="display:flex;gap:5px;align-items:center;">
+                      <button class="sm quiet" id="btn-deferred-filter">${esc(state.deferredShowAll ? t('deferredOpenOnly') : t('deferredShowAll'))}</button>
+                      <button class="sm quiet" id="btn-close-deferred">${esc(t('hide'))}</button>
+                    </div>
+                  </div>
+                  <div class="deferred-list" data-scroll-id="deferred-list">
+                    ${
+                      shown.length
+                        ? shown
+                            .slice()
+                            .reverse()
+                            .map(
+                              (n) => `
+                              <div class="deferred-row ${n.status !== 'open' ? 'done' : ''}">
+                                <div class="deferred-row-main">
+                                  <span class="chip ${n.severity === 'P2' ? 'manual' : ''}">${esc(n.severity || 'P3')}</span>
+                                  <span class="deferred-text">${esc(n.text)}</span>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                                  <span class="deferred-meta">${esc(n.author || '')}${n.targetWorker ? ` → @${esc(n.targetWorker)}` : ''}</span>
+                                  ${
+                                    n.status === 'open'
+                                      ? `<button class="sm quiet" data-defer-act="resolved" data-defer-id="${n.id}">${esc(t('resolveBtn'))}</button>
+                                         <button class="sm quiet" data-defer-act="dismissed" data-defer-id="${n.id}">${esc(t('dismissBtn'))}</button>`
+                                      : `<button class="sm quiet" data-defer-act="open" data-defer-id="${n.id}">${esc(t('reopenBtn'))}</button>`
+                                  }
+                                </div>
+                              </div>`,
+                            )
+                            .join('')
+                        : `<div style="font-size:11.5px;color:var(--text-3);padding:6px 4px;">${esc(t('deferredEmpty'))}</div>`
+                    }
+                  </div>
+                </div>
+              `;
+            })()
+          : ''
+      }
 
       <div class="fleet-bento">
         <div class="fleet-tile gemini">
@@ -1766,7 +1954,7 @@ function renderDiffs(workers) {
         </div>
         <div class="gate-step ${gate.auditBlock ? 'block' : gate.auditPass ? 'pass' : ''}">
           <span class="gate-step-label">${esc(t('stage2Label'))}</span>
-          <span class="gate-step-val">${gate.auditBlock ? `${ICONS.alert}${esc(t('stage2Veto'))}` : gate.auditPass ? `${ICONS.shieldCheck}${esc(t('stage2Pass'))}` : esc(strictGate ? t('stage2Required') : t('stage2Optional'))}</span>
+          <span class="gate-step-val">${gate.auditBlock ? `${ICONS.alert}${esc(t('stage2Veto'))}${gate.blockCount ? ` (${gate.blockCount}/${state.swarm?.governance?.maxBlockRounds || 2})` : ''}` : gate.auditPassWithNotes ? `${ICONS.shieldCheck}${esc(t('stage2PassNotes', { n: gate.auditDeferredCount || 0 }))}` : gate.auditPass ? `${ICONS.shieldCheck}${esc(t('stage2Pass'))}` : esc(strictGate ? t('stage2Required') : t('stage2Optional'))}</span>
           <span class="gate-step-sub">${gate.auditReviewer ? esc(t('stage2By', { name: gate.auditReviewer })) : esc(t('stage2Hint'))}</span>
         </div>
         <div class="gate-step ${gate.humanApproved ? 'pass' : ''}">
@@ -1781,6 +1969,12 @@ function renderDiffs(workers) {
         <span class="chip mono">${esc(t('baseChip', { c: (activeWorker?.worktree?.baseCommit || '').slice(0, 8) }))}</span>
         ${activeWorker?.ownedPaths?.length ? `<span class="chip mono">${ICONS.lock}${esc(t('ownsChip', { p: activeWorker.ownedPaths.join(', ') }))}</span>` : `<span class="chip">${esc(t('unrestrictedPaths'))}</span>`}
       </div>
+
+      ${
+        gate.convergenceEscalation
+          ? `<div class="alert-box warn">${ICONS.alert}<span>${esc(t('convergenceWarn', { c: gate.blockCount, m: state.swarm?.governance?.maxBlockRounds || 2 }))}</span></div>`
+          : ''
+      }
 
       ${
         violations.length
@@ -1974,6 +2168,24 @@ function bindEvents() {
   bindSwarmPopoverListEvents();
 
   document.getElementById('btn-toggle-strict-gate')?.addEventListener('click', toggleStrictGate);
+  document.getElementById('btn-cycle-style-profile')?.addEventListener('click', cycleStyleProfile);
+  document.getElementById('btn-toggle-deferred')?.addEventListener('click', () => {
+    state.deferredOpen = !state.deferredOpen;
+    renderPreservingScroll();
+  });
+  document.getElementById('btn-close-deferred')?.addEventListener('click', () => {
+    state.deferredOpen = false;
+    renderPreservingScroll();
+  });
+  document.getElementById('btn-deferred-filter')?.addEventListener('click', () => {
+    state.deferredShowAll = !state.deferredShowAll;
+    renderPreservingScroll();
+  });
+  document.querySelectorAll('[data-defer-act]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      updateDeferredNoteStatus(btn.getAttribute('data-defer-id'), btn.getAttribute('data-defer-act'));
+    });
+  });
   document.getElementById('btn-jump-pinned')?.addEventListener('click', () => {
     state.activeTab = 'board';
     state.boardFleetFilter = 'all';

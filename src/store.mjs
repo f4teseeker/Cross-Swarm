@@ -87,7 +87,8 @@ export function sanitizeName(name) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 32);
+    .slice(0, 32)
+    .replace(/^-+|-+$/g, '');
   if (!cleaned) {
     throw new Error('Worker name must contain letters or digits.');
   }
@@ -218,6 +219,12 @@ export class SwarmStore {
     return d;
   }
 
+  peerRequestsDir(swarmId) {
+    const d = path.join(this.swarmDir(swarmId), 'peer_requests');
+    ensureDir(d);
+    return d;
+  }
+
   prefsFile() {
     return path.join(this.dataDir, 'preferences.json');
   }
@@ -243,14 +250,20 @@ export class SwarmStore {
     title,
     goal,
     workspace,
+    topology = 'peer',
     maxRounds = 4,
     maxConcurrentCodex = 2,
     mirrorManualToWorkspace = true,
     strictGate = false,
     requireDryRunBeforeMerge = true,
+    maxBlockRounds = 2,
+    maxAutoHops = 2,
+    autoRouteMentions = true,
+    styleProfile = 'none',
+    styleGuidePath = null,
     coordinatorName = 'neon-coordinator',
     coordinatorModel = 'Gemini Neon (XHigh)',
-    coordinatorRole = 'Lead Coordinator & Synthesizer',
+    coordinatorRole = 'Peer Facilitator & Synthesizer',
     coordinatorConversationId = null,
   }) {
     const now = new Date().toISOString();
@@ -258,12 +271,16 @@ export class SwarmStore {
     const safeCoordName = sanitizeName(coordinatorName || 'neon-coordinator');
     const coordConvId = coordinatorConversationId || process.env.ANTIGRAVITY_CONVERSATION_ID || null;
     const coordEffort = inferEffortFromModel(coordinatorModel, null);
+    const resolvedStyleProfile = ['none', 'academic-en', 'concise-cn', 'custom'].includes(styleProfile)
+      ? styleProfile
+      : 'none';
 
     const swarm = {
       id,
       title: title || 'Cross-Agent Swarm',
       goal: goal || '',
       workspace: workspace ? path.resolve(workspace) : process.cwd(),
+      topology: topology === 'hub' ? 'hub' : 'peer',
       status: 'active',
       stateVersion: 1,
       maxRounds: Math.max(1, Math.min(20, Number(maxRounds) || 4)),
@@ -272,11 +289,30 @@ export class SwarmStore {
       governance: {
         requireDryRunBeforeMerge: Boolean(requireDryRunBeforeMerge),
         strictGate: Boolean(strictGate),
+        maxBlockRounds: Math.max(1, Math.min(6, Number(maxBlockRounds) || 2)),
+        maxAutoHops: Math.max(0, Math.min(6, Number(maxAutoHops ?? 2))),
+        autoRouteMentions: Boolean(autoRouteMentions),
+        styleProfile: resolvedStyleProfile,
+        styleGuidePath: styleGuidePath || null,
       },
+      styleGate: {
+        profile: resolvedStyleProfile,
+        guidePath: styleGuidePath || null,
+        status: resolvedStyleProfile === 'none' ? 'disabled' : 'pending',
+        lastCheckAt: null,
+        targetFile: null,
+        score: null,
+        summary: null,
+        issuesCount: 0,
+      },
+      deferredNotes: [],
+      nextDeferredNoteId: 1,
       round: 1,
+      autoHopsUsed: 0,
       nextMessageId: 1,
       lastHumanMessageId: 0,
       acknowledgedHumanMessageId: 0,
+      peerInboxAck: {},
       createdAt: now,
       updatedAt: now,
       coordinatorName: safeCoordName,
@@ -286,11 +322,11 @@ export class SwarmStore {
           name: safeCoordName,
           provider: 'gemini',
           isCoordinator: true,
-          role: coordinatorRole || 'Lead Coordinator & Synthesizer',
+          role: coordinatorRole || 'Peer Facilitator & Synthesizer',
           mode: 'orchestrator',
           model: coordinatorModel || 'Gemini Neon (XHigh)',
           reasoningEffort: coordEffort,
-          phase: 'Orchestrating',
+          phase: 'Facilitating',
           progress: null,
           conversationId: coordConvId,
           cwd: workspace ? path.resolve(workspace) : process.cwd(),
@@ -299,7 +335,7 @@ export class SwarmStore {
           toolCalls: 0,
           turnStartedAt: now,
           lastEventAt: now,
-          liveSummary: goal ? `Leading: ${String(goal).slice(0, 110)}` : 'Coordinating dual-fleet swarm',
+          liveSummary: goal ? `Facilitating: ${String(goal).slice(0, 110)}` : 'Facilitating peer dual-fleet swarm',
           createdAt: now,
           updatedAt: now,
         },
@@ -396,8 +432,19 @@ export class SwarmStore {
 
   resolveWorkerAlias(swarm, rawName) {
     if (!swarm || !rawName) return null;
-    const safe = sanitizeName(rawName);
+    const trimmed = String(rawName).trim();
+    if (swarm.workers?.[trimmed]) return trimmed;
+    const safe = sanitizeName(trimmed);
     if (swarm.workers?.[safe]) return safe;
+    // Backward-compatible lookup for legacy worker keys created with a trailing hyphen at 32-char slice
+    const legacyKey = Object.keys(swarm.workers || {}).find((k) => {
+      try {
+        return sanitizeName(k) === safe;
+      } catch {
+        return false;
+      }
+    });
+    if (legacyKey) return legacyKey;
     if ((safe === 'coordinator' || safe === 'neon' || safe === 'neon-coordinator') && swarm.coordinatorName) {
       if (swarm.workers?.[swarm.coordinatorName]) return swarm.coordinatorName;
     }
@@ -410,6 +457,7 @@ export class SwarmStore {
       author,
       authorType = 'system',
       to = null,
+      mentions = [],
       kind = 'update',
       summary = '',
       content = '',
@@ -424,6 +472,12 @@ export class SwarmStore {
     swarm.nextMessageId = id + 1;
     const textContent = String(content || '');
     const isPinned = Boolean(pinned || kind === 'goal' || kind === 'contract' || kind === 'decision');
+    const mentionList = Array.from(
+      new Set([
+        ...(Array.isArray(mentions) ? mentions : []),
+        ...(to ? [to] : []),
+      ].map((m) => String(m || '').replace(/^@/, '').trim()).filter(Boolean)),
+    );
 
     let fullPath = null;
     const shouldArchiveMd =
@@ -459,6 +513,7 @@ export class SwarmStore {
       author,
       authorType,
       to,
+      mentions: mentionList,
       kind,
       pinned: isPinned,
       summary: summary || textContent.replace(/\s+/g, ' ').slice(0, 140),
@@ -470,6 +525,7 @@ export class SwarmStore {
 
     if (authorType === 'human' || kind === 'human') {
       swarm.lastHumanMessageId = Math.max(Number(swarm.lastHumanMessageId) || 0, id);
+      swarm.autoHopsUsed = 0; // Fresh human input resets peer auto-hop budget
     }
 
     this.saveSwarm(swarm);
@@ -559,11 +615,159 @@ export class SwarmStore {
     swarm.governance = {
       requireDryRunBeforeMerge: true,
       strictGate: false,
+      maxBlockRounds: 2,
+      maxAutoHops: 2,
+      autoRouteMentions: true,
+      styleProfile: 'none',
+      styleGuidePath: null,
       ...(swarm.governance || {}),
       ...patch,
     };
+    if (patch.styleProfile !== undefined || patch.styleGuidePath !== undefined) {
+      const nextProf = swarm.governance.styleProfile || 'none';
+      swarm.styleGate = {
+        ...(swarm.styleGate || {}),
+        profile: nextProf,
+        guidePath: swarm.governance.styleGuidePath || null,
+        status: nextProf === 'none' ? 'disabled' : swarm.styleGate?.status === 'pass' ? 'pass' : 'pending',
+      };
+    }
     this.saveSwarm(swarm);
     return swarm.governance;
+  }
+
+  addDeferredNotes(swarmId, notes = []) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
+    if (!Array.isArray(swarm.deferredNotes)) swarm.deferredNotes = [];
+    let nextId = Number(swarm.nextDeferredNoteId) || swarm.deferredNotes.length + 1;
+    const now = new Date().toISOString();
+    const added = [];
+    for (const raw of notes || []) {
+      const text = String(typeof raw === 'string' ? raw : raw?.text || '').trim();
+      if (!text) continue;
+      // Avoid exact duplicate open notes
+      const dup = swarm.deferredNotes.find(
+        (n) => n.status === 'open' && n.text.toLowerCase() === text.toLowerCase(),
+      );
+      if (dup) {
+        added.push(dup);
+        continue;
+      }
+      const sevRaw = String(typeof raw === 'object' ? raw?.severity || 'P3' : 'P3').toUpperCase();
+      const entry = {
+        id: nextId,
+        ts: now,
+        author: (typeof raw === 'object' && raw?.author) || 'auditor',
+        targetWorker: (typeof raw === 'object' && raw?.targetWorker) || null,
+        severity: sevRaw === 'P2' ? 'P2' : 'P3',
+        text: text.slice(0, 500),
+        status: 'open',
+      };
+      nextId += 1;
+      swarm.deferredNotes.push(entry);
+      added.push(entry);
+    }
+    swarm.nextDeferredNoteId = nextId;
+    this.saveSwarm(swarm);
+    return added;
+  }
+
+  updateDeferredNote(swarmId, noteId, status) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
+    const list = Array.isArray(swarm.deferredNotes) ? swarm.deferredNotes : [];
+    const target = list.find((n) => Number(n.id) === Number(noteId));
+    if (!target) throw new Error(`Deferred note #${noteId} not found.`);
+    if (!['open', 'resolved', 'dismissed'].includes(status)) {
+      throw new Error(`Invalid deferred note status: ${status}`);
+    }
+    target.status = status;
+    target.updatedAt = new Date().toISOString();
+    this.saveSwarm(swarm);
+    return target;
+  }
+
+  updateStyleGate(swarmId, patch = {}) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
+    swarm.styleGate = {
+      profile: swarm.governance?.styleProfile || 'none',
+      guidePath: swarm.governance?.styleGuidePath || null,
+      status: 'pending',
+      ...(swarm.styleGate || {}),
+      ...patch,
+    };
+    this.saveSwarm(swarm);
+    return swarm.styleGate;
+  }
+
+  getUnreadPeerFeedback(swarmId, peerName) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) return [];
+    const safePeer = this.resolveWorkerAlias(swarm, peerName) || sanitizeName(peerName || 'neon-coordinator');
+    const isFacilitator = safePeer === (swarm.coordinatorName || 'neon-coordinator');
+    const ackId = Number(swarm.peerInboxAck?.[safePeer]) || 0;
+    const msgs = this.readBoard(swarmId, { sinceId: ackId, limit: 80 });
+    return msgs.filter((m) => {
+      if (m.author === safePeer) return false;
+      if (m.authorType === 'human' || m.kind === 'human') return false;
+      const mentioned =
+        m.to === safePeer ||
+        (Array.isArray(m.mentions) && m.mentions.includes(safePeer));
+      if (mentioned) return true;
+      // Surface bottom-up peer challenges/questions to the facilitator so nothing gets silently dropped
+      if (isFacilitator && (m.kind === 'challenge' || m.kind === 'question')) return true;
+      return false;
+    });
+  }
+
+  ackPeerFeedback(swarmId, peerName, upToId = null) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) return 0;
+    const safePeer = this.resolveWorkerAlias(swarm, peerName) || sanitizeName(peerName || 'neon-coordinator');
+    if (!swarm.peerInboxAck || typeof swarm.peerInboxAck !== 'object') swarm.peerInboxAck = {};
+    const target = upToId !== null ? Number(upToId) : Math.max(0, (Number(swarm.nextMessageId) || 1) - 1);
+    if (target > (Number(swarm.peerInboxAck[safePeer]) || 0)) {
+      swarm.peerInboxAck[safePeer] = target;
+      this.saveSwarm(swarm);
+    }
+    return swarm.peerInboxAck[safePeer];
+  }
+
+  queuePeerRouteRequest(swarmId, { from, to, message }) {
+    const swarm = this.getSwarm(swarmId);
+    if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
+    const reqId = `req-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`;
+    const payload = {
+      id: reqId,
+      ts: new Date().toISOString(),
+      swarmId,
+      from: sanitizeName(from || 'peer'),
+      to: sanitizeName(to),
+      message: String(message || '').trim(),
+    };
+    const filePath = path.join(this.peerRequestsDir(swarmId), `${reqId}.json`);
+    atomicWriteJson(filePath, payload);
+    return payload;
+  }
+
+  consumePeerRouteRequests(swarmId) {
+    const dir = path.join(this.swarmDir(swarmId), 'peer_requests');
+    if (!fs.existsSync(dir)) return [];
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+    const out = [];
+    for (const f of files) {
+      const full = path.join(dir, f);
+      const obj = readJsonRetry(full);
+      try {
+        fs.unlinkSync(full);
+      } catch {
+        // ignore if already consumed
+      }
+      if (obj && obj.to && obj.message) out.push(obj);
+    }
+    return out;
   }
 
   exportManualBrief(swarmId, workerName, { role, brief, boardContext = '' }) {

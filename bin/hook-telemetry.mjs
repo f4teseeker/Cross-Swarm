@@ -65,17 +65,55 @@ function findMatchingActiveSwarm(store, payload) {
   return null;
 }
 
+function extractConversationIdFromPayload(payload) {
+  const candidates = [
+    payload?.toolResponse,
+    payload?.toolResult,
+    payload?.result,
+    payload?.output,
+    payload?.toolCall?.result,
+    payload?.toolCall?.output,
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    if (typeof c === 'object') {
+      if (typeof c.conversationId === 'string' && c.conversationId) return c.conversationId;
+      try {
+        const text = JSON.stringify(c);
+        const m = text.match(/"conversationId"\s*:\s*"([0-9a-f-]{8,64})"/i);
+        if (m) return m[1];
+      } catch {
+        // ignore unserializable object
+      }
+    } else if (typeof c === 'string') {
+      const m = c.match(/"conversationId"\s*:\s*"([0-9a-f-]{8,64})"/i);
+      if (m) return m[1];
+    }
+  }
+  return null;
+}
+
 function handlePostToolUse(store, swarm, payload) {
   const tc = payload.toolCall || {};
   const toolName = String(tc.name || '').toLowerCase();
   const args = tc.args && typeof tc.args === 'object' ? tc.args : {};
   const now = new Date().toISOString();
 
+  // Do not attach unrelated later subagents to a swarm whose coordinator already completed
+  const coord = swarm.workers?.[swarm.coordinatorName || 'neon-coordinator'];
+  const anyCodexRunning = Object.values(swarm.workers || {}).some(
+    (w) => w.provider === 'codex' && w.status === 'running',
+  );
+  if (coord?.status === 'completed' && !anyCodexRunning) {
+    return;
+  }
+
   if (toolName === 'invoke_subagent') {
     const role = String(args.Role || args.role || args.TypeName || 'Gemini Subagent').trim();
     const rawModel = String(args.Model || args.model || payload.modelName || 'Gemini Subagent').trim();
     const displayModel = rawModel === 'inherit' ? 'Gemini Neon (Inherit)' : rawModel;
     const workerName = sanitizeName(`sub-${role}`);
+    const subConvId = extractConversationIdFromPayload(payload);
 
     // Skip if already explicitly registered under a matching role
     const existingByRole = Object.values(swarm.workers || {}).find(
@@ -91,6 +129,7 @@ function handlePostToolUse(store, swarm, payload) {
       model: existingByRole?.model || displayModel,
       reasoningEffort: inferEffortFromModel(existingByRole?.model || displayModel, existingByRole?.reasoningEffort || null),
       phase: existingByRole?.phase || 'Subagent Active',
+      conversationId: subConvId || existingByRole?.conversationId || null,
       status: payload.error ? 'error' : 'running',
       turnStartedAt: now,
       lastEventAt: now,
@@ -130,31 +169,58 @@ function handlePostToolUse(store, swarm, payload) {
 }
 
 function handlePreInvocation(store, swarm) {
-  const unread = store.getUnreadHumanNotes(swarm.id);
-  if (!unread.length) return {};
-
-  const maxId = Math.max(...unread.map((m) => Number(m.id) || 0));
-  store.acknowledgeHumanNotes(swarm.id, maxId);
-
   const coord = swarm.coordinatorName || 'neon-coordinator';
-  if (swarm.workers?.[coord]) {
-    store.appendWorkerEvent(swarm.id, coord, {
-      type: 'hook.human_injected',
-      label: `Received ${unread.length} human note(s)`,
-      detail: unread.map((m) => `#${m.id}: ${m.summary}`).join(' | ').slice(0, 180),
-    });
+  const unreadHuman = store.getUnreadHumanNotes(swarm.id);
+  const unreadPeer = store.getUnreadPeerFeedback(swarm.id, coord);
+  if (!unreadHuman.length && !unreadPeer.length) return {};
+
+  const blocks = [];
+
+  if (unreadHuman.length) {
+    const maxHumanId = Math.max(...unreadHuman.map((m) => Number(m.id) || 0));
+    store.acknowledgeHumanNotes(swarm.id, maxHumanId);
+    if (swarm.workers?.[coord]) {
+      store.appendWorkerEvent(swarm.id, coord, {
+        type: 'hook.human_injected',
+        label: `Received ${unreadHuman.length} human note(s)`,
+        detail: unreadHuman.map((m) => `#${m.id}: ${m.summary}`).join(' | ').slice(0, 180),
+      });
+    }
+    const hLines = unreadHuman.map((m) => `- [Board #${m.id} @ ${m.ts}]: ${m.content.slice(0, 1200)}`);
+    blocks.push(
+      `[Cross-Swarm Live Human Steering Note — Swarm ${swarm.id} (${swarm.title})]`,
+      'The user just posted steering guidance on the Cross-Swarm dashboard. Prioritize this immediately before continuing:',
+      ...hLines,
+    );
   }
 
-  const lines = unread.map((m) => `- [Board #${m.id} @ ${m.ts}]: ${m.content.slice(0, 1200)}`);
+  if (unreadPeer.length) {
+    const maxPeerId = Math.max(...unreadPeer.map((m) => Number(m.id) || 0));
+    store.ackPeerFeedback(swarm.id, coord, maxPeerId);
+    if (swarm.workers?.[coord]) {
+      store.appendWorkerEvent(swarm.id, coord, {
+        type: 'hook.peer_feedback',
+        label: `Peer feedback (${unreadPeer.length})`,
+        detail: unreadPeer.map((m) => `@${m.author} (${m.kind}): ${m.summary}`).join(' | ').slice(0, 180),
+      });
+    }
+    const pLines = unreadPeer.map(
+      (m) =>
+        `- [Board #${m.id} from @${m.author} (${m.authorType}/${m.kind})${m.fullPath ? ` | file=${m.fullPath}` : ''}]: ${m.content.slice(0, 800)}`,
+    );
+    blocks.push(
+      '',
+      `[Cross-Swarm Direct Peer Feedback — Swarm ${swarm.id}]`,
+      'Peer agents posted direct @mentions, challenges, or questions on the shared board. Address them directly (do not silently ignore peer feedback; park P2/P3 nitpicks in deferred_notes rather than stalling):',
+      ...pLines,
+    );
+  }
+
   return {
     injectSteps: [
       {
         systemMessage: {
-          systemMessage: [
-            `[Cross-Swarm Live Human Steering Note — Swarm ${swarm.id} (${swarm.title})]`,
-            'The user just posted steering guidance on the Cross-Swarm dashboard. Prioritize this immediately before continuing:',
-            ...lines,
-          ].join('\n'),
+          systemMessage: blocks.join('\n').trim(),
         },
       },
     ],

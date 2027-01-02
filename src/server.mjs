@@ -28,10 +28,12 @@ import {
   mergeWorkerWorktree,
   removeWorkerWorktree,
 } from './worktree.mjs';
+import { runStyleCheck } from './style-checker.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const WAIT_SCRIPT = path.join(PLUGIN_ROOT, 'bin', 'wait-job.mjs');
+const BRIDGE_CLI_SCRIPT = path.join(PLUGIN_ROOT, 'bin', 'cs.mjs');
 const DEFAULT_HTML_PATH = path.join(PLUGIN_ROOT, 'dist', 'board.html');
 
 const APP_URI = 'ui://cross-swarm/board.html';
@@ -124,21 +126,38 @@ function buildBoardContextText(swarmId, limit = 10, maxChars = 7000) {
 function composeCodexPrompt({ swarm, workerName, role, brief, ownedPaths = null, autoIncludeBoard = true, isFollowUp = false }) {
   const worker = swarm.workers?.[workerName];
   const paths = ownedPaths || worker?.ownedPaths || [];
+  const gov = swarm.governance || {};
+  const styleProf = gov.styleProfile || 'none';
+  const peerNames = Object.keys(swarm.workers || {}).filter((n) => n !== workerName);
+
   const header = [
-    `[Cross-Swarm Context]`,
-    `Swarm: ${swarm.title} (${swarm.id}) | Round: ${swarm.round}/${swarm.maxRounds}`,
-    `Your Worker Name: ${workerName}`,
+    `[Cross-Swarm Peer Context]`,
+    `Swarm: ${swarm.title} (${swarm.id}) | Topology: ${swarm.topology || 'peer'} | Round: ${swarm.round}/${swarm.maxRounds}`,
+    `Your Peer Name: ${workerName}`,
     `Your Role: ${role}`,
+    ...(peerNames.length ? [`Other Peers on Shared Board: ${peerNames.join(', ')}`] : []),
     `Working Directory: ${worker?.cwd || swarm.workspace}`,
     `Mode: ${worker?.mode || 'read-only'}`,
     ...(paths.length
       ? [`Assigned File Ownership (STRICT — do NOT modify files outside these paths): ${paths.join(', ')}`]
       : []),
     '',
+    '[Peer Collaboration & Anti-Nitpick Convergence Charter]',
+    '- Equal-peer board: You may directly address or challenge any peer using directives on their own line:',
+    '    @@MENTION: @peer-name  |  @@CHALLENGE: @peer-name  |  @@QUESTION: @peer-name',
+    '- Anti-nitpick convergence (STRICT): Classify issues into P0 (correctness/math/build/contract blocker), P1 (important substantive flaw), P2 (optional improvement), P3 (minor nitpick).',
+    '- Only P0 or important P1 justify blocking progress. When P0 and important P1 are zero, APPROVE/PASS and park any P2/P3 details using:',
+    '    @@DEFER [P2]: <optional improvement>   or   @@DEFER [P3]: <minor nitpick>',
+    ...(styleProf !== 'none'
+      ? [
+          `- Prose hygiene (styleProfile=${styleProf}): Keep your audit factual and concise. Avoid lawyer-style disclaimers or stacked parenthetical numbers, and never force drafting peers to copy defensive audit wording into final prose.`,
+        ]
+      : []),
+    '',
     'Please deliver a concise, evidence-backed response structured clearly with:',
-    '- Key Findings / Deliverables',
-    '- Agreements & Disagreements (if reviewing other agents)',
-    '- Risks / Blockers (if any)',
+    '- Key Findings / Deliverables (explicitly tagged P0 / P1 / P2 / P3 when auditing)',
+    '- Agreements & Disagreements (if reviewing peers)',
+    '- Blockers (P0/important P1 only) or PASS WITH DEFERRED NOTES',
     '- Recommended Next Step',
   ].join('\n');
 
@@ -151,6 +170,101 @@ function composeCodexPrompt({ swarm, workerName, role, brief, ownedPaths = null,
   }
   return sections.join('\n');
 }
+
+function dispatchCodexPeerHop(swarmId, { from, to, message, reason = 'peer @mention' }) {
+  const swarm = store.getSwarm(swarmId);
+  if (!swarm) return false;
+  const gov = swarm.governance || {};
+  const maxHops = Number(gov.maxAutoHops ?? 2);
+  if ((Number(swarm.autoHopsUsed) || 0) >= maxHops) return false;
+
+  const targetName = store.resolveWorkerAlias(swarm, to);
+  const target = swarm.workers?.[targetName];
+  if (!target || target.provider !== 'codex') return false;
+  if (runner.isWorkerRunning(swarmId, targetName)) return false;
+  if ((target.turnsCompleted || 0) >= (swarm.maxRounds || 4)) return false;
+  if (runner.getActiveCodexCount(swarmId) >= (swarm.maxConcurrentCodex || 2)) return false;
+
+  swarm.autoHopsUsed = (Number(swarm.autoHopsUsed) || 0) + 1;
+  store.saveSwarm(swarm);
+
+  const brief = `[Direct Peer Message from @${from} (${reason})]\n\n${message}`;
+  const prompt = composeCodexPrompt({
+    swarm: store.getSwarm(swarmId),
+    workerName: targetName,
+    role: target.role,
+    brief,
+    autoIncludeBoard: true,
+    isFollowUp: Boolean(target.threadId),
+  });
+
+  const sandbox = target.mode === 'read-only' ? 'read-only' : 'workspace-write';
+  store.appendWorkerEvent(swarmId, targetName, {
+    type: 'peer.auto_routed',
+    label: `Auto-routed from @${from}`,
+    detail: `Hop ${swarm.autoHopsUsed}/${maxHops} (${reason})`,
+  });
+
+  try {
+    runner.startTurn({
+      swarmId,
+      workerName: targetName,
+      prompt,
+      isResume: Boolean(target.threadId),
+      threadId: target.threadId,
+      model: target.model,
+      reasoningEffort: target.reasoningEffort,
+      sandbox,
+      cwd: target.cwd || swarm.workspace,
+      postKind: 'update',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function processPeerRouteRequests(swarmId) {
+  if (!swarmId) return;
+  const reqs = store.consumePeerRouteRequests(swarmId);
+  for (const r of reqs) {
+    store.postBoardMessage(swarmId, {
+      author: r.from,
+      authorType: 'gemini',
+      to: r.to,
+      mentions: [r.to],
+      kind: 'question',
+      summary: `Direct peer route @${r.from} -> @${r.to}`,
+      content: r.message,
+    });
+    dispatchCodexPeerHop(swarmId, {
+      from: r.from,
+      to: r.to,
+      message: r.message,
+      reason: 'native /swarm CLI bridge',
+    });
+  }
+}
+
+// Auto-route Codex -> Codex @mentions within maxAutoHops budget
+runner.on('done', (ev) => {
+  if (!ev || ev.status !== 'completed' || !Array.isArray(ev.mentions) || !ev.mentions.length) return;
+  const swarm = store.getSwarm(ev.swarmId);
+  if (!swarm || swarm.governance?.autoRouteMentions === false) return;
+  for (const mention of ev.mentions) {
+    const resolved = store.resolveWorkerAlias(swarm, mention);
+    const target = swarm.workers?.[resolved];
+    if (target?.provider === 'codex' && resolved !== ev.workerName) {
+      const dispatched = dispatchCodexPeerHop(ev.swarmId, {
+        from: ev.workerName,
+        to: resolved,
+        message: (ev.finalMessage || '').slice(0, 2200),
+        reason: `peer @mention from #${ev.messageId || ''}`,
+      });
+      if (dispatched) break; // route at most 1 hop per completion to preserve quota
+    }
+  }
+});
 
 function computeElapsedSec(isoStart) {
   if (!isoStart) return null;
@@ -360,6 +474,13 @@ function computeFleetSummary(swarm, workers, board) {
     governance: {
       requireDryRunBeforeMerge: swarm?.governance?.requireDryRunBeforeMerge ?? true,
       strictGate: Boolean(swarm?.governance?.strictGate),
+      maxBlockRounds: Number(swarm?.governance?.maxBlockRounds || 2),
+      maxAutoHops: Number(swarm?.governance?.maxAutoHops ?? 2),
+      autoRouteMentions: swarm?.governance?.autoRouteMentions ?? true,
+      styleProfile: swarm?.governance?.styleProfile || 'none',
+      styleGuidePath: swarm?.governance?.styleGuidePath || null,
+      styleGateStatus: swarm?.styleGate?.status || (swarm?.governance?.styleProfile && swarm.governance.styleProfile !== 'none' ? 'pending' : 'disabled'),
+      openDeferredCount: (swarm?.deferredNotes || []).filter((n) => n.status === 'open').length,
       unreadHumanCount,
       pinnedCount,
     },
@@ -379,6 +500,9 @@ async function buildDashboardSnapshot(swarmId = null, workspace = null, { sinceV
     resolvedId = swarmId;
   } else {
     resolvedId = store.resolveSwarmId(null, workspace);
+  }
+  if (resolvedId) {
+    processPeerRouteRequests(resolvedId);
   }
   const rawSwarm = resolvedId ? store.getSwarm(resolvedId) : null;
 
@@ -448,8 +572,19 @@ async function buildDashboardSnapshot(swarmId = null, workspace = null, { sinceV
       governance: {
         requireDryRunBeforeMerge: true,
         strictGate: false,
+        maxBlockRounds: 2,
+        maxAutoHops: 2,
+        autoRouteMentions: true,
+        styleProfile: 'none',
+        styleGuidePath: null,
         ...(rawSwarm.governance || {}),
       },
+      styleGate: rawSwarm.styleGate || {
+        profile: rawSwarm.governance?.styleProfile || 'none',
+        guidePath: rawSwarm.governance?.styleGuidePath || null,
+        status: rawSwarm.governance?.styleProfile && rawSwarm.governance.styleProfile !== 'none' ? 'pending' : 'disabled',
+      },
+      deferredNotes: Array.isArray(rawSwarm.deferredNotes) ? rawSwarm.deferredNotes : [],
       workers: enrichedWorkers,
     };
     fleetSummary = computeFleetSummary(swarm, enrichedWorkers, board);
@@ -534,7 +669,7 @@ function errText(msg) {
 }
 
 const server = new McpServer(
-  { name: 'cross-swarm', version: '0.3.1' },
+  { name: 'cross-swarm', version: '0.4.0' },
   { capabilities: { tools: {}, resources: {} } },
 );
 
@@ -615,23 +750,50 @@ server.registerTool(
       title: z.string().describe('Short title for this swarm.'),
       goal: z.string().describe('Clear mission / objective for the swarm (automatically pinned).'),
       workspace: z.string().describe('Absolute path to the target project workspace.'),
+      topology: z.enum(['peer', 'hub']).optional().describe('Collaboration topology (default "peer" for flat shared-board peer exchange; "hub" for coordinator-led).'),
       maxRounds: z.number().int().min(1).max(20).optional().describe('Max debate/iteration rounds guardrail (default 4).'),
       maxConcurrentCodex: z.number().int().min(1).max(4).optional().describe('Max parallel Codex workers (default 2).'),
       strictGate: z
         .boolean()
         .optional()
-        .describe('When true, worker_merge(dryRun=false) is hard-blocked until an independent auditor signs gate_review(verdict="pass") OR the human approves in the dashboard (default false).'),
+        .describe('When true, worker_merge(dryRun=false) is hard-blocked until an independent auditor signs gate_review(verdict="pass"|"pass_with_notes") OR the human approves in the dashboard (default false).'),
       requireDryRunBeforeMerge: z
         .boolean()
         .optional()
         .describe('Hard-block worker_merge(dryRun=false) unless a matching dryRun=true check passed first (default true).'),
+      maxBlockRounds: z
+        .number()
+        .int()
+        .min(1)
+        .max(6)
+        .optional()
+        .describe('Anti-nitpick convergence cap on consecutive BLOCK verdicts before escalation (default 2).'),
+      maxAutoHops: z
+        .number()
+        .int()
+        .min(0)
+        .max(6)
+        .optional()
+        .describe('Max automatic peer-to-peer @mention hops per user turn to protect quota (default 2).'),
+      autoRouteMentions: z
+        .boolean()
+        .optional()
+        .describe('Auto-wake idle Codex peers when @mentioned by another peer within maxAutoHops (default true).'),
+      styleProfile: z
+        .enum(['none', 'academic-en', 'concise-cn', 'custom'])
+        .optional()
+        .describe('Optional exit Style Purification Gate profile ("none" for pure coding; "academic-en" / "concise-cn" / "custom" for prose/papers).'),
+      styleGuidePath: z
+        .string()
+        .optional()
+        .describe('Optional path to custom style guide Markdown (used with styleProfile="custom" or "academic-en").'),
       mirrorManualToWorkspace: z
         .boolean()
         .optional()
         .describe('Mirror manual slot briefs to <workspace>/.cross-swarm/manual/ (default true).'),
-      coordinatorName: z.string().optional().describe('Roster name for the Gemini Coordinator lead node (default "neon-coordinator").'),
-      coordinatorModel: z.string().optional().describe('Display model for the Gemini Coordinator (default "Gemini Neon (XHigh)").'),
-      coordinatorRole: z.string().optional().describe('Role description for the Gemini Coordinator.'),
+      coordinatorName: z.string().optional().describe('Roster name for the Gemini Facilitator node (default "neon-coordinator").'),
+      coordinatorModel: z.string().optional().describe('Display model for the Gemini Facilitator (default "Gemini Neon (XHigh)").'),
+      coordinatorRole: z.string().optional().describe('Role description for the Gemini Facilitator.'),
       coordinatorConversationId: z.string().optional().describe('Optional Antigravity conversationId to enable live state sync.'),
     },
   },
@@ -639,10 +801,16 @@ server.registerTool(
     title,
     goal,
     workspace,
+    topology = 'peer',
     maxRounds,
     maxConcurrentCodex,
     strictGate = false,
     requireDryRunBeforeMerge = true,
+    maxBlockRounds = 2,
+    maxAutoHops = 2,
+    autoRouteMentions = true,
+    styleProfile = 'none',
+    styleGuidePath = null,
     mirrorManualToWorkspace,
     coordinatorName,
     coordinatorModel,
@@ -654,10 +822,16 @@ server.registerTool(
         title,
         goal,
         workspace,
+        topology,
         maxRounds,
         maxConcurrentCodex,
         strictGate,
         requireDryRunBeforeMerge,
+        maxBlockRounds,
+        maxAutoHops,
+        autoRouteMentions,
+        styleProfile,
+        styleGuidePath,
         mirrorManualToWorkspace,
         coordinatorName,
         coordinatorModel,
@@ -665,16 +839,18 @@ server.registerTool(
         coordinatorConversationId,
       });
       const health = checkCodexHealth();
+      const bridgeCli = `node "${BRIDGE_CLI_SCRIPT}" --data-dir "${DATA_DIR}" --swarm "${swarm.id}"`;
       const text = [
-        `Created Cross-Swarm: ${swarm.id}`,
+        `Created Cross-Swarm: ${swarm.id} (topology=${swarm.topology})`,
         `Title: ${swarm.title}`,
         `Workspace: ${swarm.workspace}`,
-        `Gemini Lead: ${swarm.coordinatorName} (${swarm.workers[swarm.coordinatorName]?.model})`,
-        `Governance: requireDryRun=${swarm.governance.requireDryRunBeforeMerge}, strictGate=${swarm.governance.strictGate}, maxRounds=${swarm.maxRounds}, maxConcurrentCodex=${swarm.maxConcurrentCodex}`,
+        `Gemini Facilitator: ${swarm.coordinatorName} (${swarm.workers[swarm.coordinatorName]?.model})`,
+        `Governance: requireDryRun=${swarm.governance.requireDryRunBeforeMerge}, strictGate=${swarm.governance.strictGate}, maxBlockRounds=${swarm.governance.maxBlockRounds}, maxAutoHops=${swarm.governance.maxAutoHops}, styleProfile=${swarm.governance.styleProfile}`,
+        `Native /swarm Peer Bridge CLI (for MCP-less Gemini workers): ${bridgeCli} <status|read|post|defer|route|style-check>`,
         `Codex CLI: ${health.found ? `${health.binaryPath} (${health.version || 'ok'}, default=${health.defaultModel})` : 'NOT FOUND'}`,
-        `Tip: Call open_board(swarmId="${swarm.id}") so the user can watch both Gemini Neon and GPT-6.3-Astra fleets live in the side pane.`,
+        `Tip: Call open_board(swarmId="${swarm.id}") so the user can watch both fleets, deferred notes, and Style Gate live.`,
       ].join('\n');
-      return okText(text, { swarm, codexHealth: health });
+      return okText(text, { swarm, codexHealth: health, bridgeCli });
     } catch (e) {
       return errText(e.message);
     }
@@ -1128,16 +1304,31 @@ server.registerTool(
       swarmId: z.string().describe('Target swarm ID.'),
       workerName: z.string().describe('Worktree coder worker being audited.'),
       reviewer: z.string().describe('Independent auditor name (MUST differ from workerName).'),
-      verdict: z.enum(['pass', 'block']).describe('"pass" unlocks strict merge gate for current diff; "block" hard-blocks worker_merge.'),
+      verdict: z
+        .enum(['pass', 'pass_with_notes', 'block'])
+        .describe('"pass" or "pass_with_notes" unlocks strict merge gate (parking P2/P3 nitpicks in deferredNotes); "block" hard-blocks worker_merge and REQUIRES non-empty P0/P1 blockers[].'),
       summary: z.string().describe('Concise evidence-backed audit verdict summary.'),
+      blockers: z
+        .array(z.string())
+        .optional()
+        .describe('REQUIRED when verdict="block": list of concrete P0 or important P1 blockers only (cosmetic P2/P3 nitpicks are forbidden here).'),
+      deferredNotes: z
+        .array(
+          z.object({
+            severity: z.enum(['P2', 'P3']).optional(),
+            text: z.string(),
+          }),
+        )
+        .optional()
+        .describe('Non-blocking P2/P3 details recorded in the Deferred Notes Parking Lot while letting work proceed.'),
       findings: z.string().optional().describe('Optional detailed findings posted onto the shared board.'),
     },
   },
-  async ({ swarmId, workerName: rawTarget, reviewer: rawReviewer, verdict, summary, findings }) => {
+  async ({ swarmId, workerName: rawTarget, reviewer: rawReviewer, verdict, summary, blockers = [], deferredNotes = [], findings }) => {
     try {
       const swarm = store.getSwarm(swarmId);
       if (!swarm) return errText(`Swarm not found: ${swarmId}`);
-      const targetName = sanitizeName(rawTarget);
+      const targetName = store.resolveWorkerAlias(swarm, rawTarget);
       const reviewerName = store.resolveWorkerAlias(swarm, rawReviewer);
       const target = swarm.workers[targetName];
       if (!target) return errText(`Worker "${targetName}" not found in swarm ${swarmId}.`);
@@ -1148,40 +1339,220 @@ server.registerTool(
         return errText(`Worker "${targetName}" does not have an isolated worktree to gate-review.`);
       }
 
+      const cleanBlockers = (blockers || []).map((s) => String(s || '').trim()).filter(Boolean);
+      // Code-enforced Anti-Nitpick Convergence Guard: BLOCK requires concrete P0/P1 blockers
+      if (verdict === 'block' && cleanBlockers.length === 0) {
+        return errText(
+          `Anti-Nitpick Convergence Guard: verdict="block" REQUIRES at least one concrete P0 or important P1 item in blockers[]. If only P2/P3 details remain, call gate_review with verdict="pass_with_notes" and record them in deferredNotes[] so progress is not stalled.`,
+        );
+      }
+
       const fingerprint = computeWorktreeFingerprint(target.worktree.worktreePath, target.worktree.baseCommit);
       const reviewerWorker = swarm.workers[reviewerName];
       const authorType = reviewerWorker?.provider || (reviewerName.includes('astra') ? 'codex' : 'gemini');
+
+      let parkedNotes = [];
+      if (Array.isArray(deferredNotes) && deferredNotes.length > 0) {
+        parkedNotes = store.addDeferredNotes(
+          swarmId,
+          deferredNotes.map((d) => ({
+            author: reviewerName,
+            targetWorker: targetName,
+            severity: d.severity || 'P3',
+            text: d.text,
+          })),
+        );
+      }
+
+      const prevGate = target.mergeGate || {};
+      const maxBlockRounds = Number(swarm.governance?.maxBlockRounds || 2);
+      const blockCount = verdict === 'block' ? (Number(prevGate.blockCount) || 0) + 1 : Number(prevGate.blockCount) || 0;
+      const convergenceEscalation = verdict === 'block' && blockCount >= maxBlockRounds;
+
+      const labelVerdict = verdict === 'pass_with_notes' ? 'PASS WITH NOTES' : verdict.toUpperCase();
+      const bodyParts = [summary];
+      if (cleanBlockers.length) {
+        bodyParts.push('', '### Blockers (P0 / Important P1)', ...cleanBlockers.map((b) => `- ${b}`));
+      }
+      if (parkedNotes.length) {
+        bodyParts.push('', '### Deferred Notes (P2/P3 — Parked, Non-Blocking)', ...parkedNotes.map((n) => `- [#${n.id} ${n.severity}] ${n.text}`));
+      }
+      if (convergenceEscalation) {
+        bodyParts.push(
+          '',
+          `⚠️ CONVERGENCE CAP REACHED (${blockCount}/${maxBlockRounds} blocks): Consider converting remaining non-critical issues into deferred notes or requesting human approval in the dashboard.`,
+        );
+      }
+      if (findings) bodyParts.push('', findings);
 
       const msg = store.postBoardMessage(swarmId, {
         author: reviewerName,
         authorType,
         to: targetName,
-        kind: verdict === 'pass' ? 'verdict' : 'review',
+        kind: verdict === 'block' ? 'challenge' : 'verdict',
         pinned: verdict === 'block',
-        summary: `Gate ${verdict.toUpperCase()} for @${targetName} (fp:${fingerprint}): ${summary}`,
-        content: findings ? `${summary}\n\n${findings}` : summary,
+        summary: `Gate ${labelVerdict} for @${targetName} (fp:${fingerprint})${parkedNotes.length ? ` [+${parkedNotes.length} deferred]` : ''}: ${summary}`,
+        content: bodyParts.join('\n'),
       });
 
       const nextGate = {
-        ...(target.mergeGate || {}),
+        ...prevGate,
         auditVerdict: verdict,
         auditReviewer: reviewerName,
         auditFingerprint: fingerprint,
         auditSummary: summary,
+        auditBlockers: cleanBlockers,
+        auditDeferredCount: parkedNotes.length,
+        blockCount,
+        convergenceEscalation,
         auditMessageId: msg.id,
         auditAt: new Date().toISOString(),
       };
       store.upsertWorker(swarmId, targetName, { mergeGate: nextGate });
       store.appendWorkerEvent(swarmId, targetName, {
         type: `gate.${verdict}`,
-        label: `Gate ${verdict.toUpperCase()} by ${reviewerName}`,
-        detail: `fp:${fingerprint} · ${summary.slice(0, 120)}`,
+        label: `Gate ${labelVerdict} by ${reviewerName}`,
+        detail: `fp:${fingerprint}${parkedNotes.length ? ` · ${parkedNotes.length} deferred` : ''}${convergenceEscalation ? ` · BLOCK CAP ${blockCount}/${maxBlockRounds}` : ''} · ${summary.slice(0, 100)}`,
       });
 
       return okText(
-        `Recorded Gate ${verdict.toUpperCase()} on "${targetName}" (fingerprint ${fingerprint}) by independent reviewer "${reviewerName}" (Board #${msg.id}).`,
-        { workerName: targetName, mergeGate: nextGate, messageId: msg.id },
+        `Recorded Gate ${labelVerdict} on "${targetName}" (fingerprint ${fingerprint}) by independent reviewer "${reviewerName}" (Board #${msg.id}${parkedNotes.length ? `, parked ${parkedNotes.length} P2/P3 deferred note(s)` : ''}${convergenceEscalation ? `, ⚠️ convergence cap ${blockCount}/${maxBlockRounds} reached` : ''}).`,
+        {
+          workerName: targetName,
+          mergeGate: nextGate,
+          messageId: msg.id,
+          parkedNotes,
+          convergenceEscalation,
+        },
       );
+    } catch (e) {
+      return errText(e.message);
+    }
+  },
+);
+
+// Style Purification Gate Tool (Deterministic 0-token Scanner)
+server.registerTool(
+  'style_check',
+  {
+    title: 'Run Prose Style Purification Check',
+    description:
+      'Run a fast, 0-token deterministic anti-GPT / anti-report prose audit on a file or draft text before final delivery (checks sentence length, parenthetical number dumps, em-dashes, prose boldface, trailing -ing participles, AI cliches, and internal engineering jargon) and updates the swarm Style Gate status.',
+    inputSchema: {
+      swarmId: z.string().optional().describe('Optional swarm ID to record Style Gate status on.'),
+      filePath: z.string().optional().describe('Path to target .tex / .md / .txt file to audit.'),
+      text: z.string().optional().describe('Inline draft text to audit (when filePath is omitted).'),
+      profile: z.enum(['none', 'academic-en', 'concise-cn', 'custom']).optional(),
+      styleGuidePath: z.string().optional().describe('Optional custom style guide file path.'),
+      purifiedBy: z.string().optional().describe('Optional peer name that performed purification.'),
+    },
+  },
+  async ({ swarmId, filePath, text, profile, styleGuidePath, purifiedBy }) => {
+    try {
+      if (!filePath && !text) return errText('style_check requires either filePath or text.');
+      const resolvedId = swarmId ? store.resolveSwarmId(swarmId) : null;
+      const sw = resolvedId ? store.getSwarm(resolvedId) : null;
+      const effectiveProfile =
+        profile ||
+        (sw?.governance?.styleProfile && sw.governance.styleProfile !== 'none'
+          ? sw.governance.styleProfile
+          : 'academic-en');
+      const effectiveGuide = styleGuidePath || sw?.governance?.styleGuidePath || null;
+
+      const report = runStyleCheck({
+        text: text || '',
+        filePath: filePath || null,
+        profile: effectiveProfile,
+        styleGuidePath: effectiveGuide,
+      });
+
+      if (resolvedId) {
+        const now = new Date().toISOString();
+        store.updateStyleGate(resolvedId, {
+          profile: report.profile,
+          guidePath: report.styleGuidePath,
+          status: report.passed ? 'pass' : 'needs_purification',
+          lastCheckAt: now,
+          targetFile: report.targetFile,
+          score: report.score,
+          summary: report.summary,
+          issuesCount: report.issues.length,
+          ...(purifiedBy ? { purifiedBy, purifiedAt: now } : {}),
+        });
+        store.postBoardMessage(resolvedId, {
+          author: purifiedBy || sw?.coordinatorName || 'style-gate',
+          authorType: 'gemini',
+          kind: 'style',
+          summary: report.summary,
+          content: [
+            report.summary,
+            report.targetFile ? `Target: ${report.targetFile}` : '',
+            report.issues.length
+              ? '\n### Detected Style Issues\n' + report.issues.map((i) => `- [${i.severity.toUpperCase()}] ${i.detail}`).join('\n')
+              : '\nAll deterministic prose hygiene checks passed cleanly.',
+            !report.passed
+              ? '\n### Next Step (Clean-Context Purification)\nRun a clean purification pass WITHOUT GPT audit debate history (feeding only the draft + immutable facts + style guide) to remove GPT-style hedging, parenthetical dumps, and long compound clauses, then re-run style_check.'
+              : '',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        });
+      }
+
+      const lines = [
+        report.summary,
+        ...report.issues.map((i) => `  - [${i.severity.toUpperCase()}] ${i.code}: ${i.detail}`),
+      ];
+      if (!report.passed) {
+        lines.push(
+          'Action: Run a clean-context Style Purification pass (do not include GPT audit chat history; preserve all facts/numbers verbatim), then re-run style_check.',
+        );
+      }
+      return okText(lines.join('\n'), report);
+    } catch (e) {
+      return errText(e.message);
+    }
+  },
+);
+
+// Deferred Notes (Anti-Nitpick Parking Lot) Tool
+server.registerTool(
+  'deferred_notes',
+  {
+    title: 'Manage Deferred Nitpick Notes',
+    description:
+      'List, record, resolve, or dismiss non-blocking P2/P3 details parked in the swarm Deferred Notes Parking Lot so audits converge cleanly without stalling.',
+    inputSchema: {
+      swarmId: z.string(),
+      action: z.enum(['list', 'add', 'resolve', 'dismiss']),
+      noteId: z.number().int().optional().describe('Required for resolve/dismiss.'),
+      author: z.string().optional(),
+      severity: z.enum(['P2', 'P3']).optional(),
+      text: z.string().optional().describe('Required for add.'),
+      targetWorker: z.string().optional(),
+    },
+  },
+  async ({ swarmId, action, noteId, author = 'peer', severity = 'P3', text, targetWorker }) => {
+    try {
+      const swarm = store.getSwarm(swarmId);
+      if (!swarm) return errText(`Swarm not found: ${swarmId}`);
+
+      if (action === 'list') {
+        const notes = swarm.deferredNotes || [];
+        const lines = notes.length
+          ? notes.map((n) => `- [#${n.id} ${n.severity} | ${n.status}] (${n.author}${n.targetWorker ? ` -> @${n.targetWorker}` : ''}): ${n.text}`)
+          : ['No deferred notes recorded.'];
+        return okText(lines.join('\n'), { notes });
+      }
+      if (action === 'add') {
+        if (!text?.trim()) return errText('text is required for action="add".');
+        const added = store.addDeferredNotes(swarmId, [{ author, severity, text, targetWorker }]);
+        return okText(`Parked deferred ${severity} note #${added[0].id}: ${added[0].text}`, { note: added[0] });
+      }
+      if (!noteId) return errText(`noteId is required for action="${action}".`);
+      const nextStatus = action === 'resolve' ? 'resolved' : 'dismissed';
+      const updated = store.updateDeferredNote(swarmId, noteId, nextStatus);
+      return okText(`Marked deferred note #${updated.id} as ${updated.status}.`, { note: updated });
     } catch (e) {
       return errText(e.message);
     }
@@ -1401,7 +1772,8 @@ server.registerTool(
   },
   async ({ swarmId, workerName }) => {
     try {
-      const name = sanitizeName(workerName);
+      const swarm = store.getSwarm(swarmId);
+      const name = swarm ? store.resolveWorkerAlias(swarm, workerName) : sanitizeName(workerName);
       const res = runner.stopWorker(swarmId, name);
       return okText(
         res.stopped ? `Stopped running job ${res.jobId} for worker "${name}".` : `Worker "${name}" marked stopped.`,
@@ -1429,7 +1801,8 @@ server.registerTool(
     try {
       const swarm = store.getSwarm(swarmId);
       if (!swarm) return errText(`Swarm not found: ${swarmId}`);
-      const w = swarm.workers[sanitizeName(workerName)];
+      const name = store.resolveWorkerAlias(swarm, workerName);
+      const w = swarm.workers[name];
       if (!w?.worktree?.worktreePath) {
         return errText(`Worker "${workerName}" does not have an isolated Git worktree.`);
       }
@@ -1472,7 +1845,7 @@ server.registerTool(
     try {
       const swarm = store.getSwarm(swarmId);
       if (!swarm) return errText(`Swarm not found: ${swarmId}`);
-      const name = sanitizeName(workerName);
+      const name = store.resolveWorkerAlias(swarm, workerName);
       const w = swarm.workers[name];
       if (!w?.worktree?.worktreePath) {
         return errText(`Worker "${workerName}" does not have a worktree.`);
@@ -1502,7 +1875,7 @@ server.registerTool(
 
         const humanApproved = gate.humanApprovedFingerprint === currentFp;
         const auditPassed =
-          gate.auditVerdict === 'pass' &&
+          (gate.auditVerdict === 'pass' || gate.auditVerdict === 'pass_with_notes') &&
           gate.auditFingerprint === currentFp &&
           gate.auditReviewer &&
           gate.auditReviewer !== name;
@@ -1510,13 +1883,13 @@ server.registerTool(
 
         if (auditBlocked && !humanApproved) {
           return errText(
-            `Merge Gate VETOED by independent auditor "${gate.auditReviewer}" (fp:${currentFp}): ${gate.auditSummary || 'BLOCK verdict'}. Resolve issues and get a new gate_review(verdict="pass"), or have the user click "Approve Merge" in the Cross-Swarm dashboard.`,
+            `Merge Gate VETOED by independent auditor "${gate.auditReviewer}" (fp:${currentFp}): ${gate.auditSummary || 'BLOCK verdict'}. Resolve P0/P1 blockers and get a new gate_review(verdict="pass"|"pass_with_notes"), or have the user click "Approve Merge" in the Cross-Swarm dashboard.`,
           );
         }
 
         if (gov.strictGate && !auditPassed && !humanApproved) {
           return errText(
-            `Strict Merge Gate BLOCKED for "${name}" (fp:${currentFp}): requires either an independent gate_review(verdict="pass") OR the user clicking "Approve Merge" in the Cross-Swarm dashboard.`,
+            `Strict Merge Gate BLOCKED for "${name}" (fp:${currentFp}): requires either an independent gate_review(verdict="pass"|"pass_with_notes") OR the user clicking "Approve Merge" in the Cross-Swarm dashboard.`,
           );
         }
       }
@@ -1592,7 +1965,7 @@ server.registerTool(
     try {
       const swarm = store.getSwarm(swarmId);
       if (!swarm) return errText(`Swarm not found: ${swarmId}`);
-      const name = sanitizeName(workerName);
+      const name = store.resolveWorkerAlias(swarm, workerName);
       const w = swarm.workers[name];
       if (!w?.worktree?.worktreePath) return okText(`Worker "${name}" has no worktree to clean up.`);
       removeWorkerWorktree({
@@ -1624,7 +1997,10 @@ server.registerTool(
       author: z.string().describe('Author name (e.g. "neon-coordinator", "r1-domain", "human").'),
       authorType: z.enum(['gemini', 'codex', 'manual', 'human', 'system']).optional(),
       to: z.string().optional().describe('Optional target worker name (@mention).'),
-      kind: z.enum(['goal', 'contract', 'brief', 'update', 'review', 'verdict', 'decision', 'human', 'error']).optional(),
+      mentions: z.array(z.string()).optional().describe('Optional list of @mentioned peer names.'),
+      kind: z
+        .enum(['goal', 'contract', 'brief', 'update', 'review', 'verdict', 'decision', 'challenge', 'question', 'defer', 'style', 'human', 'error'])
+        .optional(),
       pinned: z.boolean().optional().describe('Pin this message so it is never evicted from shared board context (auto-true for goal/contract/decision).'),
       summary: z.string().optional(),
       content: z.string(),
@@ -1632,7 +2008,7 @@ server.registerTool(
       markWorkerIdle: z.boolean().optional().describe('If author is a registered gemini worker, mark it idle and record turn duration.'),
     },
   },
-  async ({ swarmId, author, authorType = 'gemini', to, kind = 'update', pinned = false, summary, content, artifacts, markWorkerIdle }) => {
+  async ({ swarmId, author, authorType = 'gemini', to, mentions = [], kind = 'update', pinned = false, summary, content, artifacts, markWorkerIdle }) => {
     try {
       const swarmBefore = store.getSwarm(swarmId);
       const resolvedWorkerName = swarmBefore ? store.resolveWorkerAlias(swarmBefore, author) : null;
@@ -1640,6 +2016,7 @@ server.registerTool(
         author: resolvedWorkerName && swarmBefore?.workers?.[resolvedWorkerName] ? resolvedWorkerName : author,
         authorType,
         to,
+        mentions,
         kind,
         pinned,
         summary,
@@ -1728,7 +2105,9 @@ server.registerTool(
   },
   async ({ swarmId, workerName, content, fromFile, summary }) => {
     try {
-      const res = store.submitManualReply(swarmId, sanitizeName(workerName), { content, fromFile, summary });
+      const swarm = store.getSwarm(swarmId);
+      const name = swarm ? store.resolveWorkerAlias(swarm, workerName) : sanitizeName(workerName);
+      const res = store.submitManualReply(swarmId, name, { content, fromFile, summary });
       return okText(
         `Imported manual reply from "${workerName}" as board message #${res.msg.id}${res.usedPath ? ` (from ${res.usedPath})` : ''}.`,
         { messageId: res.msg.id, usedPath: res.usedPath },
@@ -1778,7 +2157,9 @@ server.registerTool(
   },
   async ({ swarmId, workerName }) => {
     try {
-      const res = runner.stopWorker(swarmId, sanitizeName(workerName));
+      const swarm = store.getSwarm(swarmId);
+      const name = swarm ? store.resolveWorkerAlias(swarm, workerName) : sanitizeName(workerName);
+      const res = runner.stopWorker(swarmId, name);
       return okText('ok', res);
     } catch (e) {
       return errText(e.message);
@@ -1800,7 +2181,12 @@ server.registerTool(
   },
   async ({ swarmId, workerName, status }) => {
     try {
-      const name = sanitizeName(workerName);
+      const swarm = store.getSwarm(swarmId);
+      if (!swarm) return errText(`Swarm not found: ${swarmId}`);
+      const name = store.resolveWorkerAlias(swarm, workerName);
+      if (!swarm.workers?.[name]) {
+        return errText(`Worker "${name}" not found in swarm ${swarmId}.`);
+      }
       const updated = store.upsertWorker(swarmId, name, {
         status,
         isStale: false,
@@ -1835,7 +2221,7 @@ server.registerTool(
     try {
       const swarm = store.getSwarm(swarmId);
       if (!swarm) return errText(`Swarm not found: ${swarmId}`);
-      const name = sanitizeName(workerName);
+      const name = store.resolveWorkerAlias(swarm, workerName);
       const w = swarm.workers[name];
       if (!w?.worktree?.worktreePath) return errText('No worktree for this worker.');
       const fp = computeWorktreeFingerprint(w.worktree.worktreePath, w.worktree.baseCommit);
@@ -1871,21 +2257,53 @@ server.registerTool(
   'app_set_governance',
   {
     title: 'Dashboard Toggle Governance Gate',
-    description: 'Toggle strictGate or requireDryRunBeforeMerge from the dashboard.',
+    description: 'Toggle strictGate, convergence limits, auto-routing, or Style Gate profile from the dashboard.',
     inputSchema: {
       swarmId: z.string(),
       strictGate: z.boolean().optional(),
       requireDryRunBeforeMerge: z.boolean().optional(),
+      maxBlockRounds: z.number().int().min(1).max(6).optional(),
+      maxAutoHops: z.number().int().min(0).max(6).optional(),
+      autoRouteMentions: z.boolean().optional(),
+      styleProfile: z.enum(['none', 'academic-en', 'concise-cn', 'custom']).optional(),
+      styleGuidePath: z.string().optional(),
     },
     _meta: APP_ONLY,
   },
-  async ({ swarmId, strictGate, requireDryRunBeforeMerge }) => {
+  async ({ swarmId, strictGate, requireDryRunBeforeMerge, maxBlockRounds, maxAutoHops, autoRouteMentions, styleProfile, styleGuidePath }) => {
     try {
       const patch = {};
       if (strictGate !== undefined) patch.strictGate = strictGate;
       if (requireDryRunBeforeMerge !== undefined) patch.requireDryRunBeforeMerge = requireDryRunBeforeMerge;
+      if (maxBlockRounds !== undefined) patch.maxBlockRounds = maxBlockRounds;
+      if (maxAutoHops !== undefined) patch.maxAutoHops = maxAutoHops;
+      if (autoRouteMentions !== undefined) patch.autoRouteMentions = autoRouteMentions;
+      if (styleProfile !== undefined) patch.styleProfile = styleProfile;
+      if (styleGuidePath !== undefined) patch.styleGuidePath = styleGuidePath;
       const gov = store.setGovernance(swarmId, patch);
       return okText('ok', { governance: gov });
+    } catch (e) {
+      return errText(e.message);
+    }
+  },
+);
+
+server.registerTool(
+  'app_update_deferred_note',
+  {
+    title: 'Dashboard Update Deferred Note',
+    description: 'Resolve, dismiss, or reopen a deferred P2/P3 nitpick note from the dashboard.',
+    inputSchema: {
+      swarmId: z.string(),
+      noteId: z.number().int(),
+      status: z.enum(['open', 'resolved', 'dismissed']),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ swarmId, noteId, status }) => {
+    try {
+      const note = store.updateDeferredNote(swarmId, noteId, status);
+      return okText('ok', { note });
     } catch (e) {
       return errText(e.message);
     }
@@ -1906,7 +2324,8 @@ server.registerTool(
   async ({ swarmId, workerName }) => {
     try {
       const swarm = store.getSwarm(swarmId);
-      const w = swarm?.workers?.[sanitizeName(workerName)];
+      const name = swarm ? store.resolveWorkerAlias(swarm, workerName) : sanitizeName(workerName);
+      const w = swarm?.workers?.[name];
       if (!w?.worktree?.worktreePath) return errText('No worktree for this worker.');
       const diff = getWorktreeDiff(w.worktree.worktreePath, w.worktree.baseCommit, {
         maxChars: 60000,
@@ -1933,7 +2352,9 @@ server.registerTool(
   },
   async ({ swarmId, workerName, content }) => {
     try {
-      const res = store.submitManualReply(swarmId, sanitizeName(workerName), { content });
+      const swarm = store.getSwarm(swarmId);
+      const name = swarm ? store.resolveWorkerAlias(swarm, workerName) : sanitizeName(workerName);
+      const res = store.submitManualReply(swarmId, name, { content });
       return okText('ok', { messageId: res.msg.id, usedPath: res.usedPath });
     } catch (e) {
       return errText(e.message);

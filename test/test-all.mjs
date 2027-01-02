@@ -6,12 +6,14 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { sanitizeName } from '../src/store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const SERVER_PATH = path.join(PLUGIN_ROOT, 'src', 'server.mjs');
 const HOOK_SCRIPT = path.join(PLUGIN_ROOT, 'bin', 'hook-telemetry.mjs');
 const WAIT_SCRIPT = path.join(PLUGIN_ROOT, 'bin', 'wait-job.mjs');
+const BRIDGE_CLI = path.join(PLUGIN_ROOT, 'bin', 'cs.mjs');
 const DIST_HTML = path.join(PLUGIN_ROOT, 'dist', 'board.html');
 
 const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'cross-swarm-test-'));
@@ -47,6 +49,8 @@ const html = fs.readFileSync(DIST_HTML, 'utf8');
 assert.ok(html.includes('Cross-Swarm'), 'board.html must include app title');
 assert.ok(html.includes('Strict Gate'), 'board.html must include v0.3 governance UI');
 assert.ok(html.includes('严格门禁'), 'board.html must include Simplified Chinese UI translations');
+assert.ok(html.includes('延后备忘'), 'board.html must include v0.4 Deferred Notes UI');
+assert.ok(html.includes('文风门'), 'board.html must include v0.4 Style Gate UI');
 assert.ok(!html.includes('/* __APP_BUNDLE__ */'), 'bundle placeholder must be replaced');
 assert.ok(Buffer.byteLength(html, 'utf8') < 10 * 1024 * 1024, 'board.html must be < 10 MiB');
 console.log(`   OK (${(Buffer.byteLength(html, 'utf8') / 1024).toFixed(1)} KB)`);
@@ -71,6 +75,8 @@ try {
     'worker_send',
     'worker_wait',
     'gate_review',
+    'style_check',
+    'deferred_notes',
     'worker_diff',
     'worker_merge',
     'board_post',
@@ -79,6 +85,7 @@ try {
     'app_get_state',
     'app_approve_merge',
     'app_set_governance',
+    'app_update_deferred_note',
     'app_set_worker_status',
     'app_set_preferences',
     'app_delete_swarm',
@@ -387,7 +394,21 @@ try {
   assert.equal(selfAudit.isError, true, 'Coder must not audit its own worktree');
   assert.ok(selfAudit.content[0].text.includes('Separation-of-powers'));
 
-  // 5f. Independent auditor BLOCK vetoes merge even with strictGate=false
+  // 5f. Anti-Nitpick Guard: BLOCK without concrete P0/P1 blockers[] MUST be rejected!
+  const nitpickBlock = await client.callTool({
+    name: 'gate_review',
+    arguments: {
+      swarmId,
+      workerName: 'astra-coder',
+      reviewer: 'astra-auditor',
+      verdict: 'block',
+      summary: 'Minor stylistic nitpick only',
+    },
+  });
+  assert.equal(nitpickBlock.isError, true, 'BLOCK without blockers[] must be rejected by Anti-Nitpick Guard');
+  assert.ok(nitpickBlock.content[0].text.includes('Anti-Nitpick Convergence Guard'));
+
+  // 5f-2. Independent auditor BLOCK with real P0 blocker vetoes merge even with strictGate=false
   const blockReview = await client.callTool({
     name: 'gate_review',
     arguments: {
@@ -395,10 +416,13 @@ try {
       workerName: 'astra-coder',
       reviewer: 'astra-auditor',
       verdict: 'block',
+      blockers: ['P0: edge-case bug on empty input'],
       summary: 'Found edge-case bug',
     },
   });
   assert.ok(!blockReview.isError);
+  assert.equal(blockReview.structuredContent.mergeGate.blockCount, 1);
+  assert.equal(blockReview.structuredContent.convergenceEscalation, false);
 
   const vetoedApply = await client.callTool({
     name: 'worker_merge',
@@ -407,7 +431,23 @@ try {
   assert.equal(vetoedApply.isError, true, 'BLOCK verdict must veto worker_merge');
   assert.ok(vetoedApply.content[0].text.includes('Merge Gate VETOED'));
 
-  // 5g. Enable strictGate, issue independent PASS, then mutate file to verify fingerprint invalidation
+  // Second consecutive block triggers convergenceEscalation (maxBlockRounds=2)
+  const blockReview2 = await client.callTool({
+    name: 'gate_review',
+    arguments: {
+      swarmId,
+      workerName: 'astra-coder',
+      reviewer: 'astra-auditor',
+      verdict: 'block',
+      blockers: ['P1: secondary validation missing'],
+      summary: 'Second block round',
+    },
+  });
+  assert.ok(!blockReview2.isError);
+  assert.equal(blockReview2.structuredContent.mergeGate.blockCount, 2);
+  assert.equal(blockReview2.structuredContent.convergenceEscalation, true);
+
+  // 5g. Enable strictGate, issue pass_with_notes (parks P2/P3 deferred notes & unlocks merge!), then test fp invalidation
   const govOn = await client.callTool({
     name: 'app_set_governance',
     arguments: { swarmId, strictGate: true },
@@ -415,17 +455,31 @@ try {
   assert.ok(!govOn.isError);
   assert.equal(govOn.structuredContent.governance.strictGate, true);
 
-  const passReview = await client.callTool({
+  const passWithNotes = await client.callTool({
     name: 'gate_review',
     arguments: {
       swarmId,
       workerName: 'astra-coder',
       reviewer: 'astra-auditor',
-      verdict: 'pass',
-      summary: 'Bug fixed and verified',
+      verdict: 'pass_with_notes',
+      deferredNotes: [
+        { severity: 'P2', text: 'Consider extracting helper later' },
+        { severity: 'P3', text: 'Minor docstring wording tweak' },
+      ],
+      summary: 'P0/P1 fixed; parking minor nitpicks',
     },
   });
-  assert.ok(!passReview.isError);
+  assert.ok(!passWithNotes.isError);
+  assert.equal(passWithNotes.structuredContent.parkedNotes.length, 2);
+
+  // Resolve one deferred note via app_update_deferred_note
+  const firstNoteId = passWithNotes.structuredContent.parkedNotes[0].id;
+  const resolvedNote = await client.callTool({
+    name: 'app_update_deferred_note',
+    arguments: { swarmId, noteId: firstNoteId, status: 'resolved' },
+  });
+  assert.ok(!resolvedNote.isError);
+  assert.equal(resolvedNote.structuredContent.note.status, 'resolved');
 
   // Mutate worktree post-audit -> old dryRun & audit fingerprints become stale!
   fs.writeFileSync(path.join(wt.worktreePath, 'hello.txt'), 'line 1\nline 2\nline 3 from worktree (v2)\n', 'utf8');
@@ -627,7 +681,139 @@ try {
   assert.ok(!fallbackSnap.structuredContent.swarms.some((s) => s.id === legacyId));
   console.log('   OK (Safe session deletion, path guard & graceful fallback verified)');
 
-  console.log('\nALL CROSS-SWARM v0.3.1 E2E TESTS PASSED!');
+  console.log('9. Testing v0.4.0 Style Purification Gate, Zero-MCP Peer CLI (bin/cs.mjs), and Peer Feedback Hook...');
+  await client.callTool({
+    name: 'app_set_governance',
+    arguments: { swarmId, styleProfile: 'academic-en' },
+  });
+  const gptHeavyProse =
+    'Crucially, developing Log-GM-R, a strictly historical pre-locked specification with cool-blue visual blocks across regular-exchange assets (0.0518 to 0.0528 versus 0.0610, p = 0.392, 3,957 jointly certified, Row 3), yields \\textbf{significant} gains without a single exception, leaving Gated-GM statistically equivalent while underscoring the importance of strictly causal alignment, confirming that full-sample averages mask marked differences across every single horizon; Methodologically, this clarifies scale; Practically, it helps.';
+  const badStyle = await client.callTool({
+    name: 'style_check',
+    arguments: { swarmId, text: gptHeavyProse, profile: 'academic-en' },
+  });
+  assert.ok(!badStyle.isError);
+  assert.equal(badStyle.structuredContent.passed, false, 'GPT-contaminated prose must fail style_check');
+  assert.ok(badStyle.structuredContent.issues.length >= 3);
+
+  const cleanProse =
+    'We propose Log-GM-R as a stabilized two-component volatility model. Three standard neural sequence layers reproduce this backbone identically. Across 18 U.S. assets from 2008 to 2026, Log-GM-R lowers out-of-sample QLIKE relative to Log-RGARCH and standard HAR benchmarks. Historical scale calibration removes roughly 70 percent of the raw one-day local gating gain. Pooling the gate across assets repairs multi-step drift and leads high-volatility regimes.';
+  const goodStyle = await client.callTool({
+    name: 'style_check',
+    arguments: { swarmId, text: cleanProse, profile: 'academic-en', purifiedBy: 'style-purifier' },
+  });
+  assert.ok(!goodStyle.isError);
+  assert.equal(goodStyle.structuredContent.passed, true, 'Clean journal prose must pass style_check');
+
+  const afterStyleSnap = await client.callTool({ name: 'app_get_state', arguments: { swarmId } });
+  assert.equal(afterStyleSnap.structuredContent.swarm.styleGate.status, 'pass');
+
+  const runCli = (args) =>
+    JSON.parse(
+      execFileSync(process.execPath, [BRIDGE_CLI, '--data-dir', dataDir, '--swarm', swarmId, ...args], {
+        encoding: 'utf8',
+        windowsHide: true,
+      }).trim(),
+    );
+
+  const cliStatus = runCli(['status']);
+  assert.equal(cliStatus.swarmId, swarmId);
+  assert.equal(cliStatus.topology, 'peer');
+
+  const cliDefer = runCli(['defer', '--author', 'native-gemini-a', '--severity', 'P3', '--text', 'Minor naming polish via CLI']);
+  assert.equal(cliDefer.ok, true);
+
+  const cliChallenge = runCli([
+    'post',
+    '--author',
+    'native-gemini-a',
+    '--author-type',
+    'gemini',
+    '--kind',
+    'challenge',
+    '--to',
+    'neon-coordinator',
+    '--content',
+    'Assumption X breaks at the upper boundary; please verify before closing.',
+  ]);
+  assert.equal(cliChallenge.ok, true);
+
+  const peerPre1 = runHook({
+    hookEventName: 'PreInvocation',
+    cwd: repoDir,
+    conversationId: 'conv-e2e-hook',
+  });
+  assert.ok(Array.isArray(peerPre1.injectSteps) && peerPre1.injectSteps.length === 1, 'PreInvocation must auto-inject peer challenge');
+  assert.ok(peerPre1.injectSteps[0].systemMessage.systemMessage.includes('Assumption X breaks at the upper boundary'));
+
+  const peerPre2 = runHook({
+    hookEventName: 'PreInvocation',
+    cwd: repoDir,
+    conversationId: 'conv-e2e-hook',
+  });
+  assert.deepEqual(peerPre2, {}, 'Second PreInvocation must not re-inject already acknowledged peer feedback');
+  console.log('   OK (Style Gate, Zero-MCP Peer CLI, and bottom-up peer challenge hook verified)');
+
+  console.log('10. Testing sanitizeName idempotency, legacy trailing-hyphen worker lookup & completed-swarm hook guard...');
+  const truncatedName = sanitizeName('sub-PaperBanana Fig 1 Candidate Critic');
+  assert.equal(truncatedName, 'sub-paperbanana-fig-1-candidate');
+  assert.equal(sanitizeName(truncatedName), truncatedName, 'sanitizeName must be strictly idempotent after 32-char slice');
+
+  // Inject a legacy trailing-hyphen worker key directly into swarm.json and verify app_set_worker_status resolves it cleanly
+  const swPath = path.join(dataDir, 'swarms', swarmId, 'swarm.json');
+  const swJson = JSON.parse(fs.readFileSync(swPath, 'utf8'));
+  const legacyKey = 'sub-paperbanana-fig-1-candidate-';
+  swJson.workers[legacyKey] = {
+    name: legacyKey,
+    provider: 'gemini',
+    autoTrackedByHook: true,
+    role: 'PaperBanana Fig 1 Candidate Critic',
+    mode: 'subagent',
+    model: 'Gemini Hydrogen (High)',
+    status: 'running',
+    turnsCompleted: 0,
+    turnStartedAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  fs.writeFileSync(swPath, JSON.stringify(swJson, null, 2), 'utf8');
+
+  const markLegacyIdle = await client.callTool({
+    name: 'app_set_worker_status',
+    arguments: { swarmId, workerName: legacyKey, status: 'idle' },
+  });
+  assert.ok(!markLegacyIdle.isError, `app_set_worker_status failed on legacy key: ${JSON.stringify(markLegacyIdle)}`);
+  const afterLegacyIdle = await client.callTool({ name: 'app_get_state', arguments: { swarmId } });
+  assert.equal(afterLegacyIdle.structuredContent.swarm.workers[legacyKey]?.status, 'idle', 'Legacy worker must be marked idle');
+  assert.equal(
+    afterLegacyIdle.structuredContent.swarm.workers['sub-paperbanana-fig-1-candidate'],
+    undefined,
+    'Must not create phantom duplicate worker key when updating legacy trailing-hyphen worker',
+  );
+
+  // Completed coordinator swarm must not auto-attach unrelated later subagents via hook
+  await client.callTool({
+    name: 'worker_update',
+    arguments: { swarmId, workerName: 'neon-coordinator', status: 'completed', phase: 'Completed' },
+  });
+  runHook({
+    hookEventName: 'PostToolUse',
+    cwd: repoDir,
+    conversationId: 'conv-e2e-hook',
+    toolCall: {
+      name: 'invoke_subagent',
+      args: { Role: 'Unrelated Later Subagent', Model: 'Gemini Hydrogen (High)', Prompt: 'Should not attach' },
+    },
+  });
+  const afterCompletedHook = await client.callTool({ name: 'app_get_state', arguments: { swarmId } });
+  assert.equal(
+    afterCompletedHook.structuredContent.swarm.workers['sub-unrelated-later-subagent'],
+    undefined,
+    'Completed swarm must not auto-attach unrelated later subagents',
+  );
+  console.log('   OK (Idempotent sanitizeName, legacy trailing-hyphen lookup & completed-swarm guard verified)');
+
+  console.log('\nALL CROSS-SWARM v0.4.0 E2E TESTS PASSED!');
 } finally {
   await client.close();
   fs.rmSync(tmpBase, { recursive: true, force: true });

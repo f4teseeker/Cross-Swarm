@@ -1,10 +1,23 @@
-# Cross-Swarm (v0.3.1) — Hard-Gated Dual-Fleet Antigravity × Codex Multi-Agent Swarm Plugin
+# Cross-Swarm (v0.4.0) — Peer Dual-Fleet Antigravity (/swarm) × Codex Bridge Plugin
 
-A zero-native-dependency Antigravity plugin for **hard-gated dual-fleet cross-agent collaboration** connecting:
+A zero-native-dependency Antigravity plugin for **peer-to-peer dual-fleet cross-agent collaboration** connecting:
 
-- **Gemini · Neon Swarm** (Antigravity Lead Coordinator + parallel Gemini Neon / Hydrogen / Flash subagents with **automatic lifecycle hook telemetry** and stale-card guard)
-- **GPT · Astra Swarm** (Local Codex CLI `gpt-6.3-astra` via non-blocking `codex exec --json` and multi-turn `codex exec resume <thread_id>`)
-- **Zero-Risk Human-in-the-Loop Manual Slots & Boss Steering** (live Human Steering Notes auto-injected into Gemini's next turn + 1-click Merge Gate Approval)
+- **Antigravity Native `/swarm` & Gemini Peers** (Facilitator + parallel Gemini Neon / Hydrogen / Flash peers via automatic lifecycle hooks & the zero-MCP `bin/cs.mjs` bridge CLI)
+- **GPT · Astra Peers** (Local Codex CLI `gpt-6.3-astra` via non-blocking `codex exec --json`, `codex exec resume`, bounded `@mention` routing, and 3-state anti-nitpick convergence gates)
+- **Zero-Risk Human-in-the-Loop Manual Slots & Boss Steering** (live Human Steering Notes auto-injected on next turn + 1-click Merge Gate Approval & Deferred Notes triage)
+
+## What's New in v0.4.0
+
+- **True Equal-Peer Board & Native `/swarm` Bridge CLI (`bin/cs.mjs`)**:
+  - Antigravity native `/swarm` workers (which do not mount MCP servers) can now read/post/challenge/`@mention`, park deferred notes, run `style-check`, and route directly to idle Codex peers via `node bin/cs.mjs ...`.
+  - Codex peers can emit `@@MENTION: @peer`, `@@CHALLENGE: @peer`, `@@QUESTION: @peer`, and `@@DEFER [P2|P3]: ...` directives. Codex-to-Codex mentions auto-route within `maxAutoHops` (default 2), and bottom-up peer feedback to Gemini is auto-injected via the `PreInvocation` hook so nothing gets silently dropped.
+- **Anti-Nitpick Convergence Gate (`pass` / `pass_with_notes` / `block` + Deferred Notes Parking Lot)**:
+  - `gate_review(verdict="block")` is code-enforced to require concrete P0 or important P1 `blockers[]` (cosmetic nitpicks cannot block).
+  - Non-blocking P2/P3 details are parked via `pass_with_notes` / `deferred_notes` / `@@DEFER` into the dashboard's collapsible **Deferred Notes Parking Lot** so GPT audits converge cleanly without endless nitpicking; hitting `maxBlockRounds` (default 2) triggers a convergence escalation notice.
+- **Exit Style Purification Gate (`style_check` + Clean-Context Anti-GPT Prose Hygiene)**:
+  - Zero-token deterministic `style_check` scanner (`academic-en`, `concise-cn`, or `custom` guide) catches GPT-induced sentence bloat, parenthetical number dumps, em-dashes, prose boldface, trailing `-ing` participles, AI cliches, and leaked engineering jargon, paired with clean-context purification before final prose delivery.
+- **Minimalist Governance Bar Upgrade (Bilingual EN / 简体中文)**:
+  - Integrated **`Style Gate`** profile/status pill and **`Deferred (N)` / `延后备忘 (N)`** expandable parking lot directly into the Hero Governance Strip with full English & Simplified Chinese support.
 
 ## What's New in v0.3.1
 
